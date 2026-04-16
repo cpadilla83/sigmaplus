@@ -50,6 +50,18 @@ enum EstadoCuota {
   ACTUAL
 }
 
+enum EstadoVerificacion {
+  pendiente
+  completa
+  rechazada
+}
+
+enum EstadoPago {
+  confirmado
+  pendiente
+  reversado
+}
+
 // ─── MODELOS ─────────────────────────────────────
 
 model Usuario {
@@ -114,6 +126,9 @@ model SolicitudPEV {
 }
 
 // id es el número de operación (ej: OP-2025-001) — provisto en seed/creación
+// Los campos profesion, empresa, ingreso, ciudad, celular, scoreF, scoreSD, scorePago, matriz
+// son una copia (snapshot) del estado del cliente en el momento del desembolso.
+// No se actualizan si el cliente cambia sus datos posteriores.
 model Credito {
   id              String        @id
   clienteId       String
@@ -128,7 +143,7 @@ model Credito {
   cuota           Float
   diasMora        Int           @default(0)
   estado          EstadoCredito @default(ACTIVO)
-  verificacion    String        @default("completa")
+  verificacion    EstadoVerificacion @default(completa)
   desembolso      DateTime
   proxVenc        DateTime
   pagosRealizados Int           @default(0)
@@ -173,11 +188,13 @@ model Pago {
   monto     Float
   fecha     DateTime
   canal     String
-  estado    String   @default("confirmado")
+  estado    EstadoPago @default(confirmado)
   notas     String?
   createdAt DateTime @default(now())
 
   credito Credito @relation(fields: [creditoId], references: [id])
+
+  @@unique([creditoId, numero])
 }
 
 model GestionCobranza {
@@ -209,8 +226,8 @@ model OTPToken {
 model VerificacionDetalle {
   id          String       @id @default(cuid())
   solicitudId String
-  tipo        Int
-  estado      String       @default("pendiente")
+  tipo        Int    // Tipo de verificación: 1=OTP, 2=IVR, 3=Operadora, 4=Videollamada, 5=Biometría
+  estado      String @default("pendiente")
   resultado   String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
