@@ -185,6 +185,7 @@ model CuotaAmortizacion {
 model Pago {
   id        String   @id @default(cuid())
   creditoId String
+  numero    Int
   monto     Float
   fecha     DateTime
   canal     String
