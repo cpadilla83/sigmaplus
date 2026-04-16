@@ -1,0 +1,28 @@
+require('dotenv').config()
+const express = require('express')
+const cookieParser = require('cookie-parser')
+const cors = require('cors')
+const helmet = require('helmet')
+
+const errorHandler = require('./middleware/errorHandler')
+const authRouter = require('./routes/auth')
+
+const app = express()
+
+app.use(helmet())
+app.use(cors({
+  origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  credentials: true,
+}))
+app.use(express.json())
+app.use(cookieParser())
+
+app.use('/api/auth', authRouter)
+
+app.get('/api/health', (_req, res) => {
+  res.json({ success: true, data: { status: 'ok' }, error: null })
+})
+
+app.use(errorHandler)
+
+module.exports = app
