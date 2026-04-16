@@ -17,17 +17,5 @@ services:
       timeout: 5s
       retries: 5
 
-  backend:
-    image: node:22
-    working_dir: /backend
-    volumes:
-      - ./backend:/backend
-    environment:
-      DATABASE_URL: postgresql://sigmaplus:sigmaplus123@postgres:5432/sigmaplus_db
-    depends_on:
-      postgres:
-        condition: service_healthy
-    command: sh -c "npm install && npx prisma migrate dev --name init"
-
 volumes:
   postgres_data:
