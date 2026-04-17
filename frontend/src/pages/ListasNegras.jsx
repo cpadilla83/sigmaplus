@@ -56,9 +56,15 @@ function AgregarModal({ onClose, onAdded }) {
 export default function ListasNegras() {
   const [entradas, setEntradas] = useState([])
   const [mostrando, setMostrando] = useState(false)
+  const [fetchError, setFetchError] = useState(null)
 
   useEffect(() => {
-    listarListas().then(res => { if (res.success) setEntradas(res.data.entradas) })
+    listarListas()
+      .then(res => {
+        if (res.success) setEntradas(res.data.entradas)
+        else setFetchError(res.error?.message || 'Error al cargar listas')
+      })
+      .catch(() => setFetchError('Error de conexión'))
   }, [])
 
   async function handleEliminar(id) {
@@ -73,6 +79,7 @@ export default function ListasNegras() {
         <h1 style={{ fontSize: 20 }}>Listas Negras</h1>
         <button className="btn btn-primary" onClick={() => setMostrando(true)}>+ Agregar</button>
       </div>
+      {fetchError && <div className="alert alert-error">{fetchError}</div>}
       <div className="card" style={{ padding: 0 }}>
         <table className="table">
           <thead>

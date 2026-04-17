@@ -3,22 +3,34 @@ import { useNavigate } from 'react-router-dom'
 import { usePEV } from '../../hooks/usePEV'
 
 export default function Paso5Resultado() {
-  const { avanzarPaso, resultados, solicitudId, reset } = usePEV()
+  const { avanzarPaso, resultados, solicitudId, reset, error } = usePEV()
   const [calculado, setCalculado] = useState(false)
   const navigate = useNavigate()
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- run-once on mount; avanzarPaso is stable at step 5
   useEffect(() => {
     if (!calculado) {
       avanzarPaso(5).then(ok => { if (ok) setCalculado(true) })
     }
-  }, []) // eslint-disable-line
+  }, [])
 
   const r = resultados[5]
 
   if (!calculado) return (
     <div className="card" style={{ textAlign: 'center', padding: 48 }}>
-      <span className="spinner" style={{ width: 40, height: 40, borderWidth: 3 }} />
-      <p style={{ marginTop: 16, color: 'var(--text-muted)' }}>Calculando resultado final...</p>
+      {error ? (
+        <>
+          <p style={{ color: 'var(--danger)', marginBottom: 16 }}>{error}</p>
+          <button className="btn btn-primary" onClick={() => avanzarPaso(5).then(ok => { if (ok) setCalculado(true) })}>
+            Reintentar
+          </button>
+        </>
+      ) : (
+        <>
+          <span className="spinner" style={{ width: 40, height: 40, borderWidth: 3 }} />
+          <p style={{ marginTop: 16, color: 'var(--text-muted)' }}>Calculando resultado final...</p>
+        </>
+      )}
     </div>
   )
 

@@ -10,13 +10,19 @@ export default function PanelPEV() {
   const [estadoFiltro, setEstadoFiltro] = useState('')
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
+  const [fetchError, setFetchError] = useState(null)
   const { user } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
     setLoading(true)
+    setFetchError(null)
     listarSolicitudes({ page, limit: 10, ...(estadoFiltro && { estado: estadoFiltro }) })
-      .then(res => { if (res.success) setData(res.data) })
+      .then(res => {
+        if (res.success) setData(res.data)
+        else setFetchError(res.error?.message || 'Error al cargar solicitudes')
+      })
+      .catch(() => setFetchError('Error de conexión'))
       .finally(() => setLoading(false))
   }, [page, estadoFiltro])
 
@@ -31,7 +37,7 @@ export default function PanelPEV() {
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
         {ESTADOS.map(e => (
-          <button key={e} className={`btn btn-sm ${estadoFiltro === e ? 'btn-primary' : 'btn-secondary'}`}
+          <button key={e || 'todos'} className={`btn btn-sm ${estadoFiltro === e ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => { setEstadoFiltro(e); setPage(1) }}>
             {e || 'Todos'}
           </button>
@@ -39,6 +45,7 @@ export default function PanelPEV() {
       </div>
 
       <div className="card" style={{ padding: 0 }}>
+        {fetchError && <div className="alert alert-error" style={{ margin: 16 }}>{fetchError}</div>}
         {loading ? (
           <div style={{ padding: 48, textAlign: 'center' }}><span className="spinner" /></div>
         ) : (

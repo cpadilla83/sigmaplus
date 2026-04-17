@@ -46,9 +46,15 @@ function EditModal({ matriz, onClose, onSaved }) {
 export default function MatricesRiesgo() {
   const [matrices, setMatrices] = useState([])
   const [editando, setEditando] = useState(null)
+  const [fetchError, setFetchError] = useState(null)
 
   useEffect(() => {
-    listarMatrices().then(res => { if (res.success) setMatrices(res.data.matrices) })
+    listarMatrices()
+      .then(res => {
+        if (res.success) setMatrices(res.data.matrices)
+        else setFetchError(res.error?.message || 'Error al cargar matrices')
+      })
+      .catch(() => setFetchError('Error de conexión'))
   }, [])
 
   function handleSaved(updated) {
@@ -59,6 +65,7 @@ export default function MatricesRiesgo() {
   return (
     <div className="page">
       <h1 style={{ marginBottom: 24, fontSize: 20 }}>Matrices de Riesgo</h1>
+      {fetchError && <div className="alert alert-error">{fetchError}</div>}
       <div className="card" style={{ padding: 0 }}>
         <table className="table">
           <thead>
