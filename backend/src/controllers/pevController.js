@@ -17,252 +17,290 @@ async function logAdapter(adapter, operation, request, response, success, error 
 
 // POST /api/pev/solicitudes — paso 1: datos + cédula adapter
 async function crearSolicitud(req, res) {
-  const { cedula, monto, plazo, mockScenario = 'aprobado' } = req.body
-  if (!cedula || !monto || !plazo) {
-    return fail(res, 400, 'MISSING_FIELDS', 'cedula, monto y plazo son requeridos')
-  }
-
-  let resultadoCedula
   try {
-    resultadoCedula = await consultarCedula(cedula, mockScenario)
+    const { cedula, monto, plazo, mockScenario = 'aprobado' } = req.body
+    if (!cedula || !monto || !plazo) {
+      return fail(res, 400, 'MISSING_FIELDS', 'cedula, monto y plazo son requeridos')
+    }
+
+    let resultadoCedula
+    try {
+      resultadoCedula = await consultarCedula(cedula, mockScenario)
+    } catch (e) {
+      await logAdapter('cedula', 'consultarCedula', { cedula }, null, false, e.message)
+      return fail(res, 502, 'ADAPTER_ERROR', `Error servicio cédula: ${e.message}`)
+    }
+
+    await logAdapter('cedula', 'consultarCedula', { cedula }, resultadoCedula, true)
+
+    if (!resultadoCedula.valida) {
+      return fail(res, 422, 'CEDULA_INVALIDA', resultadoCedula.motivo)
+    }
+
+    const cliente = await prisma.cliente.upsert({
+      where: { cedula },
+      update: {},
+      create: {
+        cedula,
+        nombres: resultadoCedula.nombres,
+        apellidos: resultadoCedula.apellidos,
+        tipo: 'nuevo',
+      },
+    })
+
+    const solicitud = await prisma.solicitudPEV.create({
+      data: {
+        clienteId: cliente.id,
+        usuarioId: req.user.id,
+        estado: 'INICIADA',
+        cupoOfertado: parseFloat(monto),
+        plazo: parseInt(plazo),
+        mockScenario,
+        resultadoCedula,
+      },
+      include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
+    })
+
+    return ok(res, { solicitud, resultadoCedula })
   } catch (e) {
-    await logAdapter('cedula', 'consultarCedula', { cedula }, null, false, e.message)
-    return fail(res, 502, 'ADAPTER_ERROR', `Error servicio cédula: ${e.message}`)
+    return fail(res, 500, 'DB_ERROR', e.message)
   }
-
-  await logAdapter('cedula', 'consultarCedula', { cedula }, resultadoCedula, true)
-
-  if (!resultadoCedula.valida) {
-    return fail(res, 422, 'CEDULA_INVALIDA', resultadoCedula.motivo)
-  }
-
-  const cliente = await prisma.cliente.upsert({
-    where: { cedula },
-    update: {},
-    create: {
-      cedula,
-      nombres: resultadoCedula.nombres,
-      apellidos: resultadoCedula.apellidos,
-      tipo: 'nuevo',
-    },
-  })
-
-  const solicitud = await prisma.solicitudPEV.create({
-    data: {
-      clienteId: cliente.id,
-      usuarioId: req.user.id,
-      estado: 'INICIADA',
-      cupoOfertado: parseFloat(monto),
-      plazo: parseInt(plazo),
-      mockScenario,
-      resultadoCedula,
-    },
-    include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
-  })
-
-  return ok(res, { solicitud, resultadoCedula })
 }
 
 // PATCH /api/pev/solicitudes/:id/paso/2 — validación buró
 async function avanzarPaso2(req, res) {
-  const { id } = req.params
-  const solicitud = await prisma.solicitudPEV.findUnique({ where: { id }, include: { cliente: true } })
-  if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
-  if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
-
-  const { cedula } = solicitud.cliente
-  const { mockScenario } = solicitud
-  let resultadoEquifax, resultadoRecover, resultadoListas
-
   try {
-    ;[resultadoEquifax, resultadoRecover, resultadoListas] = await Promise.all([
-      consultarEquifax(cedula, mockScenario),
-      consultarRecover(cedula, mockScenario),
-      consultarListas(cedula, mockScenario),
+    const { id } = req.params
+    const solicitud = await prisma.solicitudPEV.findUnique({ where: { id }, include: { cliente: true } })
+    if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
+    if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
+
+    const { cedula } = solicitud.cliente
+    const { mockScenario } = solicitud
+    let resultadoEquifax, resultadoRecover, resultadoListas
+
+    try {
+      ;[resultadoEquifax, resultadoRecover, resultadoListas] = await Promise.all([
+        consultarEquifax(cedula, mockScenario),
+        consultarRecover(cedula, mockScenario),
+        consultarListas(cedula, mockScenario),
+      ])
+    } catch (e) {
+      await logAdapter('equifax/recover/listas', 'validacion', { cedula }, null, false, e.message)
+      return fail(res, 502, 'ADAPTER_ERROR', `Error validación: ${e.message}`)
+    }
+
+    await Promise.all([
+      logAdapter('equifax', 'consultarEquifax', { cedula }, resultadoEquifax, true),
+      logAdapter('recover', 'consultarRecover', { cedula }, resultadoRecover, true),
+      logAdapter('listas', 'consultarListas', { cedula }, resultadoListas, true),
     ])
+
+    const updated = await prisma.solicitudPEV.update({
+      where: { id },
+      data: { estado: 'PRECALIFICADA', resultadoEquifax, resultadoRecover, resultadoListas },
+    })
+
+    return ok(res, { estado: updated.estado, resultadoEquifax, resultadoRecover, resultadoListas })
   } catch (e) {
-    await logAdapter('equifax/recover/listas', 'validacion', { cedula }, null, false, e.message)
-    return fail(res, 502, 'ADAPTER_ERROR', `Error validación: ${e.message}`)
+    return fail(res, 500, 'DB_ERROR', e.message)
   }
-
-  await Promise.all([
-    logAdapter('equifax', 'consultarEquifax', { cedula }, resultadoEquifax, true),
-    logAdapter('recover', 'consultarRecover', { cedula }, resultadoRecover, true),
-    logAdapter('listas', 'consultarListas', { cedula }, resultadoListas, true),
-  ])
-
-  const updated = await prisma.solicitudPEV.update({
-    where: { id },
-    data: { estado: 'PRECALIFICADA', resultadoEquifax, resultadoRecover, resultadoListas },
-  })
-
-  return ok(res, { estado: updated.estado, resultadoEquifax, resultadoRecover, resultadoListas })
 }
 
 // PATCH /api/pev/solicitudes/:id/paso/3 — enrolamiento biométrico + envío OTP
 async function avanzarPaso3(req, res) {
-  const { id } = req.params
-  const solicitud = await prisma.solicitudPEV.findUnique({ where: { id }, include: { cliente: true } })
-  if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
-  if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
-
-  const { cedula } = solicitud.cliente
-  const { mockScenario } = solicitud
-  let resultadoBiometria, otpResult
-
   try {
-    resultadoBiometria = await enrolarBiometria(cedula, mockScenario)
-  } catch (e) {
-    await logAdapter('biometria', 'enrolarBiometria', { cedula }, null, false, e.message)
-    return fail(res, 502, 'ADAPTER_ERROR', `Error biometría: ${e.message}`)
-  }
+    const { id } = req.params
+    const solicitud = await prisma.solicitudPEV.findUnique({ where: { id }, include: { cliente: true } })
+    if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
+    if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
 
-  await logAdapter('biometria', 'enrolarBiometria', { cedula }, resultadoBiometria, true)
+    const { cedula } = solicitud.cliente
+    const { mockScenario } = solicitud
+    let resultadoBiometria, otpResult
 
-  try {
-    otpResult = await enviarOTP(cedula, mockScenario)
-    await prisma.oTPToken.create({
-      data: {
-        solicitudId: id,
-        codigo: otpResult.codigoMock,
-        canal: 'SMS',
-        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-      },
+    try {
+      resultadoBiometria = await enrolarBiometria(cedula, mockScenario)
+    } catch (e) {
+      await logAdapter('biometria', 'enrolarBiometria', { cedula }, null, false, e.message)
+      return fail(res, 502, 'ADAPTER_ERROR', `Error biometría: ${e.message}`)
+    }
+
+    await logAdapter('biometria', 'enrolarBiometria', { cedula }, resultadoBiometria, true)
+
+    try {
+      otpResult = await enviarOTP(cedula, mockScenario)
+      await prisma.oTPToken.create({
+        data: {
+          solicitudId: id,
+          codigo: otpResult.codigoMock,
+          canal: 'SMS',
+          expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+        },
+      })
+    } catch (e) {
+      otpResult = { enviado: false, motivo: e.message }
+    }
+
+    await prisma.verificacionDetalle.create({
+      data: { solicitudId: id, tipo: 5, estado: resultadoBiometria.enrolado ? 'completa' : 'rechazada', resultado: JSON.stringify(resultadoBiometria) },
     })
+
+    const updated = await prisma.solicitudPEV.update({
+      where: { id },
+      data: { estado: 'ENROLAMIENTO', resultadoBiometria },
+    })
+
+    return ok(res, { estado: updated.estado, resultadoBiometria, otpEnviado: otpResult })
   } catch (e) {
-    otpResult = { enviado: false, motivo: e.message }
+    return fail(res, 500, 'DB_ERROR', e.message)
   }
-
-  await prisma.verificacionDetalle.create({
-    data: { solicitudId: id, tipo: 5, estado: resultadoBiometria.enrolado ? 'completa' : 'rechazada', resultado: JSON.stringify(resultadoBiometria) },
-  })
-
-  const updated = await prisma.solicitudPEV.update({
-    where: { id },
-    data: { estado: 'ENROLAMIENTO', resultadoBiometria },
-  })
-
-  return ok(res, { estado: updated.estado, resultadoBiometria, otpEnviado: otpResult })
 }
 
 // PATCH /api/pev/solicitudes/:id/paso/4 — verificación OTP + firma + IVR
 // Body: { codigo: "123456" }
 async function avanzarPaso4(req, res) {
-  const { id } = req.params
-  const { codigo } = req.body
-  if (!codigo) return fail(res, 400, 'MISSING_FIELDS', 'codigo OTP requerido')
-
-  const solicitud = await prisma.solicitudPEV.findUnique({ where: { id }, include: { cliente: true } })
-  if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
-  if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
-
-  const { cedula } = solicitud.cliente
-  const { mockScenario } = solicitud
-  let resultadoOtp, resultadoFirma, resultadoVerificacion
-
   try {
-    ;[resultadoOtp, resultadoFirma, resultadoVerificacion] = await Promise.all([
-      verificarOTP(codigo, mockScenario),
-      registrarFirma(cedula, mockScenario),
-      verificarIdentidad(cedula, mockScenario),
+    const { id } = req.params
+    const { codigo } = req.body
+    if (!codigo) return fail(res, 400, 'MISSING_FIELDS', 'codigo OTP requerido')
+
+    const solicitud = await prisma.solicitudPEV.findUnique({ where: { id }, include: { cliente: true } })
+    if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
+    if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
+
+    const { cedula } = solicitud.cliente
+    const { mockScenario } = solicitud
+    let resultadoOtp, resultadoFirma, resultadoVerificacion
+
+    try {
+      ;[resultadoOtp, resultadoFirma, resultadoVerificacion] = await Promise.all([
+        verificarOTP(codigo, mockScenario),
+        registrarFirma(cedula, mockScenario),
+        verificarIdentidad(cedula, mockScenario),
+      ])
+    } catch (e) {
+      return fail(res, 502, 'ADAPTER_ERROR', `Error verificación: ${e.message}`)
+    }
+
+    await Promise.all([
+      logAdapter('otp', 'verificarOTP', { codigo: '***' }, resultadoOtp, true),
+      logAdapter('firma', 'registrarFirma', { cedula }, resultadoFirma, true),
+      logAdapter('verificacion', 'verificarIdentidad', { cedula }, resultadoVerificacion, true),
     ])
+
+    await prisma.oTPToken.updateMany({
+      where: { solicitudId: id, usado: false },
+      data: { usado: true, intentos: { increment: 1 } },
+    })
+
+    await prisma.verificacionDetalle.createMany({
+      data: [
+        { solicitudId: id, tipo: 1, estado: resultadoOtp.valido ? 'completa' : 'rechazada', resultado: JSON.stringify(resultadoOtp) },
+        { solicitudId: id, tipo: 2, estado: resultadoVerificacion.verificado ? 'completa' : 'rechazada', resultado: JSON.stringify(resultadoVerificacion) },
+      ],
+    })
+
+    const updated = await prisma.solicitudPEV.update({
+      where: { id },
+      data: { estado: 'VERIFICACION', resultadoOtp, resultadoFirma, resultadoVerificacion },
+    })
+
+    return ok(res, { estado: updated.estado, resultadoOtp, resultadoFirma, resultadoVerificacion })
   } catch (e) {
-    return fail(res, 502, 'ADAPTER_ERROR', `Error verificación: ${e.message}`)
+    return fail(res, 500, 'DB_ERROR', e.message)
   }
-
-  await Promise.all([
-    logAdapter('otp', 'verificarOTP', { codigo: '***' }, resultadoOtp, true),
-    logAdapter('firma', 'registrarFirma', { cedula }, resultadoFirma, true),
-    logAdapter('verificacion', 'verificarIdentidad', { cedula }, resultadoVerificacion, true),
-  ])
-
-  await prisma.oTPToken.updateMany({
-    where: { solicitudId: id, usado: false },
-    data: { usado: true, intentos: { increment: 1 } },
-  })
-
-  await prisma.verificacionDetalle.createMany({
-    data: [
-      { solicitudId: id, tipo: 1, estado: resultadoOtp.valido ? 'completa' : 'rechazada', resultado: JSON.stringify(resultadoOtp) },
-      { solicitudId: id, tipo: 2, estado: resultadoVerificacion.verificado ? 'completa' : 'rechazada', resultado: JSON.stringify(resultadoVerificacion) },
-    ],
-  })
-
-  const updated = await prisma.solicitudPEV.update({
-    where: { id },
-    data: { estado: 'VERIFICACION', resultadoOtp, resultadoFirma, resultadoVerificacion },
-  })
-
-  return ok(res, { estado: updated.estado, resultadoOtp, resultadoFirma, resultadoVerificacion })
 }
 
 // PATCH /api/pev/solicitudes/:id/paso/5 — calcular resultado final
 async function avanzarPaso5(req, res) {
-  const { id } = req.params
-  const solicitud = await prisma.solicitudPEV.findUnique({ where: { id }, include: { cliente: true } })
-  if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
-  if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
+  try {
+    const { id } = req.params
+    const solicitud = await prisma.solicitudPEV.findUnique({ where: { id }, include: { cliente: true } })
+    if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
+    if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
 
-  const { resultadoEquifax: eq, resultadoRecover: rec, resultadoListas: lis,
-          resultadoBiometria: bio, resultadoOtp: otp } = solicitud
+    if (solicitud.estado !== 'VERIFICACION') {
+      return fail(res, 422, 'INVALID_STATE', 'La solicitud no está en el paso correcto para finalizar')
+    }
 
-  let estadoFinal = 'APROBADA'
-  let motivo = null
+    const { resultadoEquifax: eq, resultadoRecover: rec, resultadoListas: lis,
+            resultadoBiometria: bio, resultadoOtp: otp } = solicitud
 
-  if (eq && !eq.aprobado) {
-    estadoFinal = 'RECHAZADA'; motivo = `Score Equifax insuficiente: ${eq.score}`
-  } else if (rec && rec.enListaNegra) {
-    estadoFinal = 'RECHAZADA'; motivo = rec.motivo
-  } else if (lis && lis.bloqueado) {
-    estadoFinal = 'RECHAZADA'; motivo = `Lista ${lis.lista}: ${lis.motivo}`
-  } else if (bio && !bio.enrolado) {
-    estadoFinal = 'RECHAZADA'; motivo = bio.motivo
-  } else if (otp && !otp.valido) {
-    estadoFinal = 'RECHAZADA'; motivo = otp.motivo
+    let estadoFinal = 'APROBADA'
+    let motivo = null
+
+    if (eq && !eq.aprobado) {
+      estadoFinal = 'RECHAZADA'; motivo = `Score Equifax insuficiente: ${eq.score}`
+    } else if (rec && rec.enListaNegra) {
+      estadoFinal = 'RECHAZADA'; motivo = rec.motivo
+    } else if (lis && lis.bloqueado) {
+      estadoFinal = 'RECHAZADA'; motivo = `Lista ${lis.lista}: ${lis.motivo}`
+    } else if (bio && !bio.enrolado) {
+      estadoFinal = 'RECHAZADA'; motivo = bio.motivo
+    } else if (otp && !otp.valido) {
+      estadoFinal = 'RECHAZADA'; motivo = otp.motivo
+    }
+
+    const updated = await prisma.solicitudPEV.update({
+      where: { id },
+      data: { estado: estadoFinal },
+      include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
+    })
+
+    return ok(res, { solicitud: updated, estadoFinal, motivo })
+  } catch (e) {
+    return fail(res, 500, 'DB_ERROR', e.message)
   }
-
-  const updated = await prisma.solicitudPEV.update({
-    where: { id },
-    data: { estado: estadoFinal },
-    include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
-  })
-
-  return ok(res, { solicitud: updated, estadoFinal, motivo })
 }
 
 // GET /api/pev/solicitudes?page=1&limit=10&estado=INICIADA
 async function listarSolicitudes(req, res) {
-  const page = Math.max(1, parseInt(req.query.page) || 1)
-  const limit = Math.min(50, parseInt(req.query.limit) || 10)
-  const where = req.query.estado ? { estado: req.query.estado } : {}
+  try {
+    const page = Math.max(1, parseInt(req.query.page) || 1)
+    const limit = Math.min(50, parseInt(req.query.limit) || 10)
 
-  const [total, solicitudes] = await Promise.all([
-    prisma.solicitudPEV.count({ where }),
-    prisma.solicitudPEV.findMany({
-      where,
-      include: { cliente: true, usuario: { select: { id: true, nombre: true } } },
-      orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-  ])
+    const ESTADOS_VALIDOS = ['INICIADA', 'PRECALIFICADA', 'ENROLAMIENTO', 'VERIFICACION', 'APROBADA', 'RECHAZADA']
+    if (req.query.estado && !ESTADOS_VALIDOS.includes(req.query.estado)) {
+      return fail(res, 400, 'INVALID_ESTADO', `Estado inválido. Valores permitidos: ${ESTADOS_VALIDOS.join(', ')}`)
+    }
 
-  return ok(res, { solicitudes, total, page, limit, pages: Math.ceil(total / limit) })
+    const where = req.query.estado ? { estado: req.query.estado } : {}
+
+    const [total, solicitudes] = await Promise.all([
+      prisma.solicitudPEV.count({ where }),
+      prisma.solicitudPEV.findMany({
+        where,
+        include: { cliente: true, usuario: { select: { id: true, nombre: true } } },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ])
+
+    return ok(res, { solicitudes, total, page, limit, pages: Math.ceil(total / limit) })
+  } catch (e) {
+    return fail(res, 500, 'DB_ERROR', e.message)
+  }
 }
 
 // GET /api/pev/solicitudes/:id
 async function obtenerSolicitud(req, res) {
-  const solicitud = await prisma.solicitudPEV.findUnique({
-    where: { id: req.params.id },
-    include: {
-      cliente: true,
-      usuario: { select: { id: true, nombre: true, rol: true } },
-      otps: true,
-      verificaciones: true,
-    },
-  })
-  if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
-  return ok(res, { solicitud })
+  try {
+    const solicitud = await prisma.solicitudPEV.findUnique({
+      where: { id: req.params.id },
+      include: {
+        cliente: true,
+        usuario: { select: { id: true, nombre: true, rol: true } },
+        otps: true,
+        verificaciones: true,
+      },
+    })
+    if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
+    return ok(res, { solicitud })
+  } catch (e) {
+    return fail(res, 500, 'DB_ERROR', e.message)
+  }
 }
 
 module.exports = { crearSolicitud, avanzarPaso2, avanzarPaso3, avanzarPaso4, avanzarPaso5, listarSolicitudes, obtenerSolicitud }
