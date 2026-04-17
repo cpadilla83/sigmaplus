@@ -1,3 +1,10 @@
+import AppRouter from './router/AppRouter'
+import { AuthProvider } from './context/AuthContext'
+
 export default function App() {
-  return <div style={{ padding: 20, fontFamily: 'sans-serif' }}>Sigma+ — FASE 1 scaffold OK</div>
+  return (
+    <AuthProvider>
+      <AppRouter />
+    </AuthProvider>
+  )
 }
