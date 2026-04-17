@@ -4,6 +4,17 @@ const prisma = require('../lib/prisma')
 
 afterAll(() => prisma.$disconnect())
 
+const suffix = Date.now().toString().slice(-6)
+const cedulas = {
+  c1: `999${suffix}1`,
+  c2: `999${suffix}2`,
+  c3: `999${suffix}3`,
+  c4: `999${suffix}4`,
+  c5: `999${suffix}5`,
+  lista: `888${suffix}6`,
+  lista2: `888${suffix}7`,
+}
+
 // Helper: login and return cookie string
 async function loginAs(email, password) {
   const res = await request(app).post('/api/auth/login').send({ email, password })
@@ -19,7 +30,7 @@ describe('POST /api/pev/solicitudes', () => {
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: '9990001111', monto: 5000, plazo: 24, mockScenario: 'aprobado' })
+      .send({ cedula: cedulas.c1, monto: 5000, plazo: 24, mockScenario: 'aprobado' })
 
     expect(res.status).toBe(200)
     expect(res.body.success).toBe(true)
@@ -34,7 +45,7 @@ describe('POST /api/pev/solicitudes', () => {
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: '9990002222', monto: 5000, plazo: 24, mockScenario: 'rechazado' })
+      .send({ cedula: cedulas.c2, monto: 5000, plazo: 24, mockScenario: 'rechazado' })
 
     expect(res.status).toBe(422)
     expect(res.body.error.code).toBe('CEDULA_INVALIDA')
@@ -45,7 +56,7 @@ describe('POST /api/pev/solicitudes', () => {
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: '9990003333', monto: 5000, plazo: 24 })
+      .send({ cedula: cedulas.c3, monto: 5000, plazo: 24 })
 
     expect(res.status).toBe(403)
     expect(res.body.error.code).toBe('FORBIDDEN')
@@ -63,8 +74,9 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: '9990004444', monto: 3000, plazo: 12, mockScenario: 'aprobado' })
+      .send({ cedula: cedulas.c4, monto: 3000, plazo: 12, mockScenario: 'aprobado' })
     solicitudId = res.body.data.solicitud.id
+    if (!solicitudId) throw new Error('POST /api/pev/solicitudes failed in beforeAll — cannot run wizard tests')
   })
 
   afterAll(async () => {
@@ -124,10 +136,11 @@ describe('Wizard PEV completo — escenario rechazado', () => {
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: '9990005555', monto: 2000, plazo: 6, mockScenario: 'aprobado' })
+      .send({ cedula: cedulas.c5, monto: 2000, plazo: 6, mockScenario: 'aprobado' })
     solicitudId = res.body.data.solicitud.id
     // set mockScenario to rechazado on the record for subsequent steps
-    await prisma.solicitudPEV.update({ where: { id: solicitudId }, data: { mockScenario: 'rechazado' } })
+    const updated = await prisma.solicitudPEV.update({ where: { id: solicitudId }, data: { mockScenario: 'rechazado' } })
+    if (updated.mockScenario !== 'rechazado') throw new Error('Failed to set mockScenario to rechazado')
   })
 
   afterAll(async () => {
@@ -184,13 +197,28 @@ describe('GET /api/pev/matrices', () => {
 })
 
 describe('PUT /api/pev/matrices/:id', () => {
-  it('ADMIN puede actualizar umbrales', async () => {
+  let originalMatrix = null
+
+  beforeAll(async () => {
     const cookie = await loginAs('admin@sigmaplus.com', 'admin123')
     const listRes = await request(app).get('/api/pev/matrices').set('Cookie', cookie)
-    const matrizId = listRes.body.data.matrices[0].id
+    originalMatrix = listRes.body.data.matrices[0]
+  })
+
+  afterAll(async () => {
+    if (originalMatrix) {
+      await prisma.matrizRiesgo.update({
+        where: { id: originalMatrix.id },
+        data: { umbralBajo: originalMatrix.umbralBajo, umbralMedio: originalMatrix.umbralMedio, umbralAlto: originalMatrix.umbralAlto },
+      })
+    }
+  })
+
+  it('ADMIN puede actualizar umbrales', async () => {
+    const cookie = await loginAs('admin@sigmaplus.com', 'admin123')
 
     const res = await request(app)
-      .put(`/api/pev/matrices/${matrizId}`)
+      .put(`/api/pev/matrices/${originalMatrix.id}`)
       .set('Cookie', cookie)
       .send({ umbralBajo: 610, umbralMedio: 510, umbralAlto: 410 })
 
@@ -215,10 +243,10 @@ describe('POST /api/pev/listas', () => {
     const res = await request(app)
       .post('/api/pev/listas')
       .set('Cookie', cookie)
-      .send({ cedula: '9998887776', nombre: 'TEST USUARIO', lista: 'INTERNA', motivo: 'Test' })
+      .send({ cedula: cedulas.lista, nombre: 'TEST USUARIO', lista: 'INTERNA', motivo: 'Test' })
 
     expect(res.status).toBe(200)
-    expect(res.body.data.entrada.cedula).toBe('9998887776')
+    expect(res.body.data.entrada.cedula).toBe(cedulas.lista)
 
     // cleanup
     await prisma.listaNegra.delete({ where: { id: res.body.data.entrada.id } })
@@ -229,7 +257,7 @@ describe('POST /api/pev/listas', () => {
     const res = await request(app)
       .post('/api/pev/listas')
       .set('Cookie', cookie)
-      .send({ cedula: '9998887775', nombre: 'X', lista: 'INTERNA', motivo: 'X' })
+      .send({ cedula: cedulas.lista2, nombre: 'X', lista: 'INTERNA', motivo: 'X' })
 
     expect(res.status).toBe(403)
   })
