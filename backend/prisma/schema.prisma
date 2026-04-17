@@ -63,6 +63,12 @@ enum EstadoPago {
   reversado
 }
 
+enum TipoLista {
+  INTERNA
+  OFAC
+  UIAF
+}
+
 // ─── MODELOS ─────────────────────────────────────
 
 model Usuario {
@@ -274,10 +280,11 @@ model MatrizRiesgo {
 }
 
 model ListaNegra {
-  id        String   @id @default(cuid())
-  cedula    String   @unique
+  id        String    @id @default(cuid())
+  cedula    String    @unique
   nombre    String
-  lista     String
+  lista     TipoLista
   motivo    String
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 }
