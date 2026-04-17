@@ -110,14 +110,25 @@ model SolicitudPEV {
   clienteId    String
   usuarioId    String
   estado       EstadoPEV @default(INICIADA)
+  mockScenario String    @default("aprobado")
   matriz       String?
   cupoOfertado Float?
   plazo        Int?
   entrada      Float?
   cuota        Float?
   tasa         Float?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+
+  resultadoCedula       Json?
+  resultadoEquifax      Json?
+  resultadoRecover      Json?
+  resultadoListas       Json?
+  resultadoBiometria    Json?
+  resultadoOtp          Json?
+  resultadoFirma        Json?
+  resultadoVerificacion Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   cliente        Cliente               @relation(fields: [clienteId], references: [id])
   usuario        Usuario               @relation(fields: [usuarioId], references: [id])
@@ -248,5 +259,25 @@ model IntegrationLog {
   latencyMs Int?
   success   Boolean
   error     String?
+  createdAt DateTime @default(now())
+}
+
+model MatrizRiesgo {
+  id          String   @id @default(cuid())
+  variable    String   @unique
+  umbralBajo  Float
+  umbralMedio Float
+  umbralAlto  Float
+  descripcion String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ListaNegra {
+  id        String   @id @default(cuid())
+  cedula    String   @unique
+  nombre    String
+  lista     String
+  motivo    String
   createdAt DateTime @default(now())
 }
