@@ -1,0 +1,81 @@
+const { consultarCedula } = require('../adapters/cedula')
+const { consultarEquifax } = require('../adapters/equifax')
+const { consultarRecover } = require('../adapters/recover')
+const { consultarListas } = require('../adapters/listas')
+const { enrolarBiometria } = require('../adapters/biometria')
+const { enviarOTP, verificarOTP } = require('../adapters/otp')
+const { registrarFirma } = require('../adapters/firma')
+const { verificarIdentidad } = require('../adapters/verificacion')
+
+describe('Adapters — escenario aprobado', () => {
+  it('cedula retorna valida:true', async () => {
+    const r = await consultarCedula('1234567890', 'aprobado')
+    expect(r.valida).toBe(true)
+    expect(r.nombres).toBeDefined()
+  })
+  it('equifax retorna aprobado:true y score>=600', async () => {
+    const r = await consultarEquifax('1234567890', 'aprobado')
+    expect(r.aprobado).toBe(true)
+    expect(r.score).toBeGreaterThanOrEqual(600)
+  })
+  it('recover retorna enListaNegra:false', async () => {
+    const r = await consultarRecover('1234567890', 'aprobado')
+    expect(r.enListaNegra).toBe(false)
+  })
+  it('listas retorna bloqueado:false', async () => {
+    const r = await consultarListas('1234567890', 'aprobado')
+    expect(r.bloqueado).toBe(false)
+  })
+  it('biometria retorna enrolado:true', async () => {
+    const r = await enrolarBiometria('1234567890', 'aprobado')
+    expect(r.enrolado).toBe(true)
+  })
+  it('otp enviarOTP retorna enviado:true', async () => {
+    const r = await enviarOTP('1234567890', 'aprobado')
+    expect(r.enviado).toBe(true)
+  })
+  it('otp verificarOTP acepta codigo correcto', async () => {
+    const r = await verificarOTP('123456', 'aprobado')
+    expect(r.valido).toBe(true)
+  })
+  it('firma retorna firmado:true', async () => {
+    const r = await registrarFirma('1234567890', 'aprobado')
+    expect(r.firmado).toBe(true)
+  })
+  it('verificacion retorna verificado:true', async () => {
+    const r = await verificarIdentidad('1234567890', 'aprobado')
+    expect(r.verificado).toBe(true)
+  })
+})
+
+describe('Adapters — escenario rechazado', () => {
+  it('cedula retorna valida:false', async () => {
+    const r = await consultarCedula('1234567890', 'rechazado')
+    expect(r.valida).toBe(false)
+    expect(r.motivo).toBeDefined()
+  })
+  it('equifax retorna aprobado:false', async () => {
+    const r = await consultarEquifax('1234567890', 'rechazado')
+    expect(r.aprobado).toBe(false)
+  })
+  it('biometria retorna enrolado:false', async () => {
+    const r = await enrolarBiometria('1234567890', 'rechazado')
+    expect(r.enrolado).toBe(false)
+  })
+  it('otp verificarOTP rechaza codigo en escenario rechazado', async () => {
+    const r = await verificarOTP('123456', 'rechazado')
+    expect(r.valido).toBe(false)
+  })
+})
+
+describe('Adapters — escenario error', () => {
+  it('cedula lanza Error', async () => {
+    await expect(consultarCedula('1234567890', 'error')).rejects.toThrow()
+  })
+  it('equifax lanza Error', async () => {
+    await expect(consultarEquifax('1234567890', 'error')).rejects.toThrow()
+  })
+  it('biometria lanza Error', async () => {
+    await expect(enrolarBiometria('1234567890', 'error')).rejects.toThrow()
+  })
+})
