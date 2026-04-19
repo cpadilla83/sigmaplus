@@ -94,30 +94,42 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     if (solicitudId) await prisma.solicitudPEV.delete({ where: { id: solicitudId } }).catch(() => {})
   })
 
-  it('paso 2 — validación: estado PRECALIFICADA + oferta calculada', async () => {
+  it('paso 2 — validación retorna 10 checks + oferta + tier + verificacionesDisparadas', async () => {
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${solicitudId}/paso/2`)
       .set('Cookie', cookie)
 
     expect(res.status).toBe(200)
     expect(res.body.data.estado).toBe('PRECALIFICADA')
-    expect(res.body.data.resultadoEquifax.aprobado).toBe(true)
+    expect(res.body.data.resultadoValidaciones).toBeDefined()
+    expect(res.body.data.resultadoValidaciones.edad.ok).toBe(true)
+    expect(res.body.data.resultadoValidaciones.listaBlanca).toBeDefined()
     expect(res.body.data.oferta).toBeDefined()
-    expect(res.body.data.oferta.cupo).toBeGreaterThan(0)
-    expect(res.body.data.oferta.tipo).toBe('CUPO_PLAZO')
+    expect(res.body.data.verificacionTier).toMatch(/^T[1-5]$/)
+    expect(Array.isArray(res.body.data.verificacionesDisparadas)).toBe(true)
   })
 
-  it('paso 3 — biometría: estado queda ENROLAMIENTO', async () => {
+  it('paso 3 — enrolamiento con datos completos retorna ENROLAMIENTO', async () => {
+    const body = {
+      documentos: { cedulaFrontal: true, cedulaReverso: true },
+      contacto: { celular: '0991234567', email: 'c.mendoza@gmail.com', direccion: 'Av. Amazonas N32-185', ciudad: 'Quito', sector: 'La Mariscal' },
+      laboral: { empresa: 'TechCorp Ecuador S.A.', cargo: 'Analista', ingreso: 1850, tiempoEmpresa: '>2años' },
+      referencias: [
+        { nombre: 'Patricia Morales', parentesco: 'Hermana', telefono: '+593 99 112 3344' },
+        { nombre: 'Marco Quispe', parentesco: 'Amigo', telefono: '+593 98 445 6677' },
+      ],
+    }
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${solicitudId}/paso/3`)
       .set('Cookie', cookie)
+      .send(body)
 
     expect(res.status).toBe(200)
     expect(res.body.data.estado).toBe('ENROLAMIENTO')
     expect(res.body.data.resultadoBiometria.enrolado).toBe(true)
   })
 
-  it('paso 4 — verificación: estado queda VERIFICACION', async () => {
+  it('paso 4 — verificación OTP retorna VERIFICACION con estados de verificaciones', async () => {
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${solicitudId}/paso/4`)
       .set('Cookie', cookie)
@@ -125,33 +137,18 @@ describe('Wizard PEV completo — escenario aprobado', () => {
 
     expect(res.status).toBe(200)
     expect(res.body.data.estado).toBe('VERIFICACION')
-    expect(res.body.data.resultadoOtp.valido).toBe(true)
+    expect(Array.isArray(res.body.data.verificaciones)).toBe(true)
   })
 
-  it('paso 5 — documentos: estado DOCUMENTADO + documentos firmados', async () => {
+  it('paso 5 — resultado pre-aprobado retorna ACTIVADA con oferta', async () => {
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${solicitudId}/paso/5`)
       .set('Cookie', cookie)
 
     expect(res.status).toBe(200)
-    expect(res.body.data.estado).toBe('DOCUMENTADO')
-    expect(res.body.data.resultadoDocumentos.entregaConfirmada).toBe(true)
-    expect(res.body.data.resultadoDocumentos.documentosGenerados).toHaveLength(3)
-    expect(res.body.data.resultadoDocumentos.codigoEntrega).toBeTruthy()
-  })
-
-  it('paso 6 — activación: estado ACTIVADA con oferta', async () => {
-    const res = await request(app)
-      .patch(`/api/pev/solicitudes/${solicitudId}/paso/6`)
-      .set('Cookie', cookie)
-
-    expect(res.status).toBe(200)
     expect(res.body.data.estado).toBe('ACTIVADA')
     expect(res.body.data.oferta).toBeDefined()
-    expect(res.body.data.oferta.cupo).toBeGreaterThan(0)
-    expect(res.body.data.oferta.tipo).toBe('CUPO_PLAZO')
-    expect(res.body.data.oferta.entrada).toBeGreaterThan(0)
-    expect(res.body.data.oferta.tasa).toBe(0.16)
+    expect(res.body.data.codigoOperacion).toBeTruthy()
   })
 })
 
@@ -205,7 +202,11 @@ describe('Wizard PEV — LINEA_CREDITO paso 2 oferta', () => {
   })
 
   afterAll(async () => {
-    if (solicitudId) await prisma.solicitudPEV.delete({ where: { id: solicitudId } })
+    if (solicitudId) {
+      await prisma.oTPToken.deleteMany({ where: { solicitudId } }).catch(() => {})
+      await prisma.verificacionDetalle.deleteMany({ where: { solicitudId } }).catch(() => {})
+      await prisma.solicitudPEV.delete({ where: { id: solicitudId } }).catch(() => {})
+    }
   })
 
   it('paso 2 — LINEA_CREDITO: oferta contiene cupo y tasa únicamente', async () => {
@@ -236,26 +237,6 @@ describe('PATCH paso 5 — estado inválido', () => {
 
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${sid}/paso/5`)
-      .set('Cookie', cookie)
-
-    expect(res.status).toBe(422)
-    expect(res.body.error.code).toBe('INVALID_STATE')
-    await prisma.solicitudPEV.delete({ where: { id: sid } })
-  })
-})
-
-describe('PATCH paso 6 — estado inválido', () => {
-  it('retorna 422 si solicitud no está en DOCUMENTADO', async () => {
-    const cookie = await loginAs('ana@sigmaplus.com', 'ana123')
-    const suffix3 = Date.now().toString().slice(-4)
-    const res1 = await request(app)
-      .post('/api/pev/solicitudes')
-      .set('Cookie', cookie)
-      .send({ cedula: `888${suffix3}`, tipoCredito: 'CUPO_PLAZO', mockScenario: 'aprobado' })
-    const sid = res1.body.data.solicitud.id
-
-    const res = await request(app)
-      .patch(`/api/pev/solicitudes/${sid}/paso/6`)
       .set('Cookie', cookie)
 
     expect(res.status).toBe(422)
