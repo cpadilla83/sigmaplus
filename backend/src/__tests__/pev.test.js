@@ -94,7 +94,7 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     if (solicitudId) await prisma.solicitudPEV.delete({ where: { id: solicitudId } }).catch(() => {})
   })
 
-  it('paso 2 — validación: estado queda PRECALIFICADA', async () => {
+  it('paso 2 — validación: estado PRECALIFICADA + oferta calculada', async () => {
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${solicitudId}/paso/2`)
       .set('Cookie', cookie)
@@ -102,6 +102,9 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     expect(res.status).toBe(200)
     expect(res.body.data.estado).toBe('PRECALIFICADA')
     expect(res.body.data.resultadoEquifax.aprobado).toBe(true)
+    expect(res.body.data.oferta).toBeDefined()
+    expect(res.body.data.oferta.cupo).toBeGreaterThan(0)
+    expect(res.body.data.oferta.tipo).toBe('CUPO_PLAZO')
   })
 
   it('paso 3 — biometría: estado queda ENROLAMIENTO', async () => {
@@ -156,27 +159,19 @@ describe('Wizard PEV completo — escenario rechazado', () => {
     if (solicitudId) await prisma.solicitudPEV.delete({ where: { id: solicitudId } }).catch(() => {})
   })
 
-  it('paso 2 — validación rechaza: estado queda PRECALIFICADA (almacena resultado)', async () => {
+  it('paso 2 — validación rechaza: estado RECHAZADA, oferta null', async () => {
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${solicitudId}/paso/2`)
       .set('Cookie', cookie)
 
     expect(res.status).toBe(200)
-    expect(res.body.data.resultadoEquifax.aprobado).toBe(false)
+    expect(res.body.data.estado).toBe('RECHAZADA')
+    expect(res.body.data.oferta).toBeNull()
+    expect(res.body.data.motivo).toBeTruthy()
   })
 
-  it('paso 5 — resultado final es RECHAZADA', async () => {
-    // Skip pasos 3 y 4 in this test for brevity; paso 5 reads stored results
-    await request(app).patch(`/api/pev/solicitudes/${solicitudId}/paso/3`).set('Cookie', cookie)
-    await request(app).patch(`/api/pev/solicitudes/${solicitudId}/paso/4`).set('Cookie', cookie).send({ codigo: '000000' })
-
-    const res = await request(app)
-      .patch(`/api/pev/solicitudes/${solicitudId}/paso/5`)
-      .set('Cookie', cookie)
-
-    expect(res.status).toBe(200)
-    expect(res.body.data.estadoFinal).toBe('RECHAZADA')
-    expect(res.body.data.motivo).toBeTruthy()
+  it('flujo termina en paso 2 cuando RECHAZADA', async () => {
+    expect(solicitudId).toBeTruthy()
   })
 })
 

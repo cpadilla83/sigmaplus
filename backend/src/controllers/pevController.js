@@ -79,7 +79,7 @@ async function avanzarPaso2(req, res) {
     if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
 
     const { cedula } = solicitud.cliente
-    const { mockScenario } = solicitud
+    const { mockScenario, tipoCredito } = solicitud
     let resultadoEquifax, resultadoRecover, resultadoListas
 
     try {
@@ -99,12 +99,54 @@ async function avanzarPaso2(req, res) {
       logAdapter('listas', 'consultarListas', { cedula }, resultadoListas, true),
     ])
 
-    const updated = await prisma.solicitudPEV.update({
-      where: { id },
-      data: { estado: 'PRECALIFICADA', resultadoEquifax, resultadoRecover, resultadoListas },
-    })
+    let rechazoMotivo = null
+    if (!resultadoEquifax.aprobado) {
+      rechazoMotivo = `Score Equifax insuficiente: ${resultadoEquifax.score}`
+    } else if (resultadoRecover.enListaNegra) {
+      rechazoMotivo = resultadoRecover.motivo
+    } else if (resultadoListas.bloqueado) {
+      rechazoMotivo = `Lista ${resultadoListas.lista}: ${resultadoListas.motivo}`
+    }
 
-    return ok(res, { estado: updated.estado, resultadoEquifax, resultadoRecover, resultadoListas })
+    if (rechazoMotivo) {
+      await prisma.solicitudPEV.update({
+        where: { id },
+        data: { estado: 'RECHAZADA', resultadoEquifax, resultadoRecover, resultadoListas },
+      })
+      return ok(res, { estado: 'RECHAZADA', resultadoEquifax, resultadoRecover, resultadoListas, oferta: null, motivo: rechazoMotivo })
+    }
+
+    const score = resultadoEquifax.score
+    const tier = score >= 750 ? 'Alto' : score >= 600 ? 'Medio' : 'Bajo'
+    const umbralKey = `umbral${tier}`
+
+    let oferta, updateData
+    if (tipoCredito === 'CUPO_PLAZO') {
+      const vars = await prisma.matrizRiesgo.findMany({
+        where: { variable: { in: ['cupo_maximo', 'entrada_pct', 'plazo_meses', 'tasa_anual'] } },
+      })
+      const m = Object.fromEntries(vars.map(v => [v.variable, v[umbralKey]]))
+      const cupo = m.cupo_maximo
+      const entrada = Math.round(cupo * m.entrada_pct)
+      const plazo = m.plazo_meses
+      const tasa = m.tasa_anual
+      const principal = cupo - entrada
+      const r = tasa / 12
+      const cuota = Math.round(principal * r / (1 - Math.pow(1 + r, -plazo)))
+      oferta = { tipo: 'CUPO_PLAZO', cupo, entrada, plazo, cuota, tasa }
+      updateData = { estado: 'PRECALIFICADA', cupoOfertado: cupo, entrada, plazo, cuota, tasa, matriz: tier, resultadoEquifax, resultadoRecover, resultadoListas }
+    } else {
+      const vars = await prisma.matrizRiesgo.findMany({
+        where: { variable: { in: ['limite_linea', 'tasa_anual'] } },
+      })
+      const m = Object.fromEntries(vars.map(v => [v.variable, v[umbralKey]]))
+      oferta = { tipo: 'LINEA_CREDITO', cupo: m.limite_linea, tasa: m.tasa_anual }
+      updateData = { estado: 'PRECALIFICADA', cupoOfertado: m.limite_linea, tasa: m.tasa_anual, matriz: tier, resultadoEquifax, resultadoRecover, resultadoListas }
+    }
+
+    await prisma.solicitudPEV.update({ where: { id }, data: updateData })
+
+    return ok(res, { estado: 'PRECALIFICADA', resultadoEquifax, resultadoRecover, resultadoListas, oferta })
   } catch (e) {
     return fail(res, 500, 'DB_ERROR', e.message)
   }
