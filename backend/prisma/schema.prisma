@@ -103,7 +103,9 @@ model Cliente {
   empresa        String?
   ingreso        Float?
   ciudad         String?
+  direccion      String?
   celular        String?
+  email          String?
   scoreF         String?
   scoreSD        Int?
   scorePago      String?
@@ -139,6 +141,13 @@ model SolicitudPEV {
   resultadoOtp          Json?
   resultadoFirma        Json?
   resultadoVerificacion Json?
+
+  email                    String?
+  consentimientoAceptado   Boolean   @default(false)
+  consentimientoTs         DateTime?
+  verificacionTier         String?
+  resultadoValidaciones    Json?
+  verificacionesDisparadas Json?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
