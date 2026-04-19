@@ -283,24 +283,24 @@ async function avanzarPaso5(req, res) {
       return fail(res, 422, 'INVALID_STATE', 'La solicitud debe estar en VERIFICACION para desembolsar')
     }
 
+    let oferta
+    if (solicitud.tipoCredito === 'CUPO_PLAZO') {
+      if (solicitud.cupoOfertado == null || solicitud.entrada == null || solicitud.plazo == null || solicitud.cuota == null || solicitud.tasa == null) {
+        return fail(res, 422, 'INVALID_STATE', 'Solicitud sin oferta calculada — complete el paso 2 primero')
+      }
+      oferta = { tipo: 'CUPO_PLAZO', cupo: solicitud.cupoOfertado, entrada: solicitud.entrada, plazo: solicitud.plazo, cuota: solicitud.cuota, tasa: solicitud.tasa }
+    } else {
+      if (solicitud.cupoOfertado == null || solicitud.tasa == null) {
+        return fail(res, 422, 'INVALID_STATE', 'Solicitud sin oferta calculada — complete el paso 2 primero')
+      }
+      oferta = { tipo: 'LINEA_CREDITO', cupo: solicitud.cupoOfertado, tasa: solicitud.tasa }
+    }
+
     const updated = await prisma.solicitudPEV.update({
       where: { id },
       data: { estado: 'DESEMBOLSADA' },
       include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
     })
-
-    let oferta
-    if (updated.tipoCredito === 'CUPO_PLAZO') {
-      if (updated.cupoOfertado == null || updated.entrada == null || updated.plazo == null || updated.cuota == null || updated.tasa == null) {
-        return fail(res, 422, 'INVALID_STATE', 'Solicitud sin oferta calculada — complete el paso 2 primero')
-      }
-      oferta = { tipo: 'CUPO_PLAZO', cupo: updated.cupoOfertado, entrada: updated.entrada, plazo: updated.plazo, cuota: updated.cuota, tasa: updated.tasa }
-    } else {
-      if (updated.cupoOfertado == null || updated.tasa == null) {
-        return fail(res, 422, 'INVALID_STATE', 'Solicitud sin oferta calculada — complete el paso 2 primero')
-      }
-      oferta = { tipo: 'LINEA_CREDITO', cupo: updated.cupoOfertado, tasa: updated.tasa }
-    }
 
     return ok(res, { solicitud: updated, estado: 'DESEMBOLSADA', oferta })
   } catch (e) {
