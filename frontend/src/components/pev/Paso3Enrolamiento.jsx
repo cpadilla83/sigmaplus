@@ -13,34 +13,49 @@ export default function Paso3Enrolamiento() {
   const r = resultados[3]
 
   return (
-    <div className="card">
-      <h2 style={{ marginBottom: 20, fontSize: 18 }}>Paso 3 — Enrolamiento Biométrico</h2>
+    <>
+      <h1 className="pev-step-title">Enrolamiento Biométrico</h1>
+      <p className="pev-step-sub">Captura de huella dactilar y envío de código OTP</p>
       {error && <div className="alert alert-error">{error}</div>}
 
-      {!capturado ? (
-        <div style={{ textAlign: 'center', padding: '32px 0' }}>
-          <div style={{ fontSize: 48, marginBottom: 16 }}>👆</div>
-          <p style={{ color: 'var(--text-muted)', marginBottom: 20 }}>Solicite al cliente colocar el pulgar derecho en el lector</p>
+      <div className="bio-frame">
+        <div className="bio-scanner">{capturado ? '✅' : '👆'}</div>
+        <div className="bio-status">
+          {!capturado ? (
+            <>
+              <strong>Listo para capturar</strong>
+              Solicite al cliente colocar el dedo en el lector
+            </>
+          ) : (
+            <>
+              <strong>{r?.resultadoBiometria?.enrolado ? 'Enrolamiento Exitoso' : 'Error en Biometría'}</strong>
+              {r?.resultadoBiometria?.enrolado
+                ? `Calidad: ${r.resultadoBiometria.calidadHuella}% — ${r.resultadoBiometria.huella}`
+                : r?.resultadoBiometria?.motivo}
+            </>
+          )}
+        </div>
+      </div>
+
+      {capturado && r?.otpEnviado?.enviado && (
+        <div className="alert alert-info">
+          Código OTP enviado por SMS.
+          {r.otpEnviado.codigoMock && <> Mock: <strong>{r.otpEnviado.codigoMock}</strong></>}
+        </div>
+      )}
+
+      <div className="pev-actions-between">
+        {!capturado && <button className="btn btn-secondary" onClick={retroceder}>← Atrás</button>}
+        {!capturado ? (
           <button className="btn btn-primary" onClick={handleCapturar} disabled={loading}>
             {loading ? <><span className="spinner" /> Capturando...</> : 'Capturar Huella'}
           </button>
-        </div>
-      ) : (
-        <>
-          <div className={`alert ${r.resultadoBiometria?.enrolado ? 'alert-success' : 'alert-error'}`}>
-            {r.resultadoBiometria?.enrolado
-              ? `✓ Huella capturada — Calidad: ${r.resultadoBiometria.calidadHuella}% (${r.resultadoBiometria.huella})`
-              : `✗ ${r.resultadoBiometria?.motivo}`}
-          </div>
-          {r.otpEnviado?.enviado && (
-            <div className="alert alert-info">OTP enviado por SMS — caduca en {r.otpEnviado.expiracionSegundos}s</div>
-          )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16 }}>
-            <button className="btn btn-secondary" onClick={retroceder}>← Atrás</button>
-            <button className="btn btn-primary" onClick={siguientePaso}>Continuar →</button>
-          </div>
-        </>
-      )}
-    </div>
+        ) : (
+          <button className="btn btn-primary" onClick={siguientePaso}>
+            Ingresar OTP →
+          </button>
+        )}
+      </div>
+    </>
   )
 }
