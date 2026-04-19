@@ -78,6 +78,10 @@ async function avanzarPaso2(req, res) {
     if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
     if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
 
+    if (solicitud.estado !== 'INICIADA') {
+      return fail(res, 422, 'INVALID_STATE', 'La solicitud debe estar en INICIADA para ejecutar validación')
+    }
+
     const { cedula } = solicitud.cliente
     const { mockScenario, tipoCredito } = solicitud
     let resultadoEquifax, resultadoRecover, resultadoListas
@@ -126,6 +130,10 @@ async function avanzarPaso2(req, res) {
         where: { variable: { in: ['cupo_maximo', 'entrada_pct', 'plazo_meses', 'tasa_anual'] } },
       })
       const m = Object.fromEntries(vars.map(v => [v.variable, v[umbralKey]]))
+      const requiredKeys = ['cupo_maximo', 'entrada_pct', 'plazo_meses', 'tasa_anual']
+      if (requiredKeys.some(k => m[k] == null)) {
+        return fail(res, 500, 'CONFIG_ERROR', 'Faltan variables de MatrizRiesgo para CUPO_PLAZO')
+      }
       const cupo = m.cupo_maximo
       const entrada = Math.round(cupo * m.entrada_pct)
       const plazo = m.plazo_meses
@@ -140,6 +148,9 @@ async function avanzarPaso2(req, res) {
         where: { variable: { in: ['limite_linea', 'tasa_anual'] } },
       })
       const m = Object.fromEntries(vars.map(v => [v.variable, v[umbralKey]]))
+      if (m.limite_linea == null || m.tasa_anual == null) {
+        return fail(res, 500, 'CONFIG_ERROR', 'Faltan variables de MatrizRiesgo para LINEA_CREDITO')
+      }
       oferta = { tipo: 'LINEA_CREDITO', cupo: m.limite_linea, tasa: m.tasa_anual }
       updateData = { estado: 'PRECALIFICADA', cupoOfertado: m.limite_linea, tasa: m.tasa_anual, matriz: tier, resultadoEquifax, resultadoRecover, resultadoListas }
     }
@@ -278,9 +289,18 @@ async function avanzarPaso5(req, res) {
       include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
     })
 
-    const oferta = updated.tipoCredito === 'CUPO_PLAZO'
-      ? { tipo: 'CUPO_PLAZO', cupo: updated.cupoOfertado, entrada: updated.entrada, plazo: updated.plazo, cuota: updated.cuota, tasa: updated.tasa }
-      : { tipo: 'LINEA_CREDITO', cupo: updated.cupoOfertado, tasa: updated.tasa }
+    let oferta
+    if (updated.tipoCredito === 'CUPO_PLAZO') {
+      if (updated.cupoOfertado == null || updated.entrada == null || updated.plazo == null || updated.cuota == null || updated.tasa == null) {
+        return fail(res, 422, 'INVALID_STATE', 'Solicitud sin oferta calculada — complete el paso 2 primero')
+      }
+      oferta = { tipo: 'CUPO_PLAZO', cupo: updated.cupoOfertado, entrada: updated.entrada, plazo: updated.plazo, cuota: updated.cuota, tasa: updated.tasa }
+    } else {
+      if (updated.cupoOfertado == null || updated.tasa == null) {
+        return fail(res, 422, 'INVALID_STATE', 'Solicitud sin oferta calculada — complete el paso 2 primero')
+      }
+      oferta = { tipo: 'LINEA_CREDITO', cupo: updated.cupoOfertado, tasa: updated.tasa }
+    }
 
     return ok(res, { solicitud: updated, estado: 'DESEMBOLSADA', oferta })
   } catch (e) {
