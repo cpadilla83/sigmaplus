@@ -137,6 +137,11 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     expect(res.body.data.estado).toBe('DESEMBOLSADA')
     expect(res.body.data.oferta).toBeDefined()
     expect(res.body.data.oferta.cupo).toBeGreaterThan(0)
+    expect(res.body.data.oferta.tipo).toBe('CUPO_PLAZO')
+    expect(res.body.data.oferta.entrada).toBeGreaterThan(0)
+    expect(typeof res.body.data.oferta.plazo).toBe('number')
+    expect(res.body.data.oferta.cuota).toBeGreaterThan(0)
+    expect(res.body.data.oferta.tasa).toBeGreaterThan(0)
   })
 })
 
@@ -173,6 +178,39 @@ describe('Wizard PEV completo — escenario rechazado', () => {
 
   it('flujo termina en paso 2 cuando RECHAZADA', async () => {
     expect(solicitudId).toBeTruthy()
+  })
+})
+
+describe('Wizard PEV — LINEA_CREDITO paso 2 oferta', () => {
+  let cookie, solicitudId
+
+  beforeAll(async () => {
+    cookie = await loginAs('ana@sigmaplus.com', 'ana123')
+    const res = await request(app)
+      .post('/api/pev/solicitudes')
+      .set('Cookie', cookie)
+      .send({ cedula: cedulas.c2, tipoCredito: 'LINEA_CREDITO', mockScenario: 'aprobado' })
+    solicitudId = res.body.data.solicitud.id
+    if (!solicitudId) throw new Error('POST failed for LINEA_CREDITO test')
+  })
+
+  afterAll(async () => {
+    if (solicitudId) await prisma.solicitudPEV.delete({ where: { id: solicitudId } })
+  })
+
+  it('paso 2 — LINEA_CREDITO: oferta contiene cupo y tasa únicamente', async () => {
+    const res = await request(app)
+      .patch(`/api/pev/solicitudes/${solicitudId}/paso/2`)
+      .set('Cookie', cookie)
+
+    expect(res.status).toBe(200)
+    expect(res.body.data.estado).toBe('PRECALIFICADA')
+    expect(res.body.data.oferta.tipo).toBe('LINEA_CREDITO')
+    expect(res.body.data.oferta.cupo).toBeGreaterThan(0)
+    expect(res.body.data.oferta.tasa).toBeGreaterThan(0)
+    expect(res.body.data.oferta.plazo).toBeUndefined()
+    expect(res.body.data.oferta.cuota).toBeUndefined()
+    expect(res.body.data.oferta.entrada).toBeUndefined()
   })
 })
 
