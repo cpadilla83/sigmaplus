@@ -68,7 +68,7 @@ export default function Paso5Documentos() {
 
       <div className="pev-actions">
         {todosF
-          ? <button className="btn btn-primary" onClick={siguientePaso}>Continuar al Desembolso →</button>
+          ? <button className="btn btn-primary" onClick={siguientePaso}>Continuar a Activación →</button>
           : <button className="btn btn-secondary" disabled>Pendiente de firma</button>
         }
       </div>

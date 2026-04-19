@@ -32,7 +32,7 @@ export default function Paso6Resultado() {
         ) : (
           <>
             <span className="spinner" style={{ width: 40, height: 40, borderWidth: 3, borderColor: 'rgba(232,68,10,.3)', borderTopColor: 'var(--orange)' }} />
-            <p style={{ marginTop: 16, color: 'var(--text-muted)' }}>Procesando desembolso...</p>
+            <p style={{ marginTop: 16, color: 'var(--text-muted)' }}>Activando crédito...</p>
           </>
         )}
       </div>
@@ -49,7 +49,7 @@ export default function Paso6Resultado() {
     <>
       <div className="result-hero">
         <div className="rh-icon">🎉</div>
-        <div className="rh-title">¡Crédito Aprobado y Desembolsado!</div>
+        <div className="rh-title">¡Crédito Activado!</div>
         <div className="rh-id">{solicitudId}</div>
       </div>
 
