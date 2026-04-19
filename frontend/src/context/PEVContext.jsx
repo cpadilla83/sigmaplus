@@ -5,6 +5,7 @@ export const PEVContext = createContext(null)
 
 export function PEVProvider({ children }) {
   const [solicitudId, setSolicitudId] = useState(null)
+  const [tipoCredito, setTipoCredito] = useState(null)
   const [pasoActual, setPasoActual] = useState(1)
   const [resultados, setResultados] = useState({})
   const [loading, setLoading] = useState(false)
@@ -16,6 +17,7 @@ export function PEVProvider({ children }) {
     setLoading(false)
     if (!res.success) { setError(res.error?.message || 'Error'); return false }
     setSolicitudId(res.data.solicitud.id)
+    setTipoCredito(res.data.solicitud.tipoCredito)
     setResultados(prev => ({ ...prev, 1: res.data }))
     setPasoActual(2)
     return true
@@ -40,11 +42,11 @@ export function PEVProvider({ children }) {
   }
 
   function reset() {
-    setSolicitudId(null); setPasoActual(1); setResultados({}); setError(null)
+    setSolicitudId(null); setTipoCredito(null); setPasoActual(1); setResultados({}); setError(null)
   }
 
   return (
-    <PEVContext.Provider value={{ solicitudId, pasoActual, resultados, loading, error, avanzarPaso1, avanzarPaso, siguientePaso, retroceder, reset }}>
+    <PEVContext.Provider value={{ solicitudId, tipoCredito, pasoActual, resultados, loading, error, avanzarPaso1, avanzarPaso, siguientePaso, retroceder, reset }}>
       {children}
     </PEVContext.Provider>
   )
