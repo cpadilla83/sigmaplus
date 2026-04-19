@@ -378,3 +378,4 @@ a { color: var(--orange); text-decoration: none; }
 .tag-ok   { display:inline-flex; align-items:center; font-size:10.5px; font-weight:600; padding:2px 8px; border-radius:20px; background:var(--green-lt); color:var(--green-dk); }
 .tag-fail { display:inline-flex; align-items:center; font-size:10.5px; font-weight:600; padding:2px 8px; border-radius:20px; background:var(--red-lt); color:var(--red-dk); }
 .cedula-hint { font-size: 11px; color: var(--text-light); margin-bottom: 16px; }
+.badge-pending { display:inline-flex; align-items:center; font-size:10px; font-weight:600; padding:2px 8px; border-radius:20px; background:var(--yellow-lt); color:var(--yellow-dk); }
