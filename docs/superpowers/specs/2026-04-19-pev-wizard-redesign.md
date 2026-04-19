@@ -145,6 +145,8 @@ El frontend muestra cada card con animación escalonada (~600ms entre cada una):
 - Mock: `123456`
 - Al confirmar, OTP_TITULAR pasa a COMPLETADA
 
+**Tier T1 (riesgo bajo):** No se requieren verificaciones adicionales. El panel muestra "Sin verificaciones requeridas para este perfil" y el botón "Continuar →" está activo de inmediato.
+
 **Botón "Continuar →":** activo cuando OTP confirmado (si tier ≥ T2) y verificaciones mínimas completadas.
 
 **Backend — `avanzarPaso4`:**
@@ -217,7 +219,7 @@ async function enviarEmail(email, asunto, cuerpo) { /* mock: log + return { envi
 | POST | `/api/pev/consent` | Envía LPDP (SMS + email), guarda celular/email en Cliente |
 | GET | `/api/pev/consent/:token` | Polling de aceptación (mock: acepta tras 2s) |
 
-El `token` es el `id` de la solicitud provisional (generada antes de `crearSolicitud` o bien usar la cédula como token temporal).
+El `token` es la **cédula** (disponible desde Fase 1 del modal, antes de crear la solicitud).
 
 ---
 
