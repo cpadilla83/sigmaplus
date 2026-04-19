@@ -25,27 +25,38 @@ async function loginAs(email, password) {
 // ── POST /api/pev/solicitudes ─────────────────────────
 
 describe('POST /api/pev/solicitudes', () => {
-  it('ANALISTA_PEV crea solicitud en escenario aprobado', async () => {
+  it('ANALISTA_PEV crea solicitud con tipoCredito CUPO_PLAZO', async () => {
     const cookie = await loginAs('ana@sigmaplus.com', 'ana123')
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: cedulas.c1, monto: 5000, plazo: 24, mockScenario: 'aprobado' })
+      .send({ cedula: cedulas.c1, tipoCredito: 'CUPO_PLAZO', mockScenario: 'aprobado' })
 
     expect(res.status).toBe(200)
     expect(res.body.success).toBe(true)
     expect(res.body.data.solicitud.estado).toBe('INICIADA')
+    expect(res.body.data.solicitud.tipoCredito).toBe('CUPO_PLAZO')
     expect(res.body.data.resultadoCedula.valida).toBe(true)
-    // clean up
     await prisma.solicitudPEV.delete({ where: { id: res.body.data.solicitud.id } })
   })
 
-  it('retorna 422 cuando cédula es inválida (escenario rechazado)', async () => {
+  it('retorna 400 cuando falta tipoCredito', async () => {
     const cookie = await loginAs('ana@sigmaplus.com', 'ana123')
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: cedulas.c2, monto: 5000, plazo: 24, mockScenario: 'rechazado' })
+      .send({ cedula: cedulas.c2, mockScenario: 'aprobado' })
+
+    expect(res.status).toBe(400)
+    expect(res.body.error.code).toBe('MISSING_FIELDS')
+  })
+
+  it('retorna 422 cuando cédula es inválida (escenario cedula_invalida)', async () => {
+    const cookie = await loginAs('ana@sigmaplus.com', 'ana123')
+    const res = await request(app)
+      .post('/api/pev/solicitudes')
+      .set('Cookie', cookie)
+      .send({ cedula: cedulas.c2, tipoCredito: 'CUPO_PLAZO', mockScenario: 'cedula_invalida' })
 
     expect(res.status).toBe(422)
     expect(res.body.error.code).toBe('CEDULA_INVALIDA')
@@ -56,7 +67,7 @@ describe('POST /api/pev/solicitudes', () => {
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: cedulas.c3, monto: 5000, plazo: 24 })
+      .send({ cedula: cedulas.c3, tipoCredito: 'CUPO_PLAZO' })
 
     expect(res.status).toBe(403)
     expect(res.body.error.code).toBe('FORBIDDEN')
@@ -74,7 +85,7 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: cedulas.c4, monto: 3000, plazo: 12, mockScenario: 'aprobado' })
+      .send({ cedula: cedulas.c4, tipoCredito: 'CUPO_PLAZO', mockScenario: 'aprobado' })
     solicitudId = res.body.data.solicitud.id
     if (!solicitudId) throw new Error('POST /api/pev/solicitudes failed in beforeAll — cannot run wizard tests')
   })
@@ -136,11 +147,9 @@ describe('Wizard PEV completo — escenario rechazado', () => {
     const res = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)
-      .send({ cedula: cedulas.c5, monto: 2000, plazo: 6, mockScenario: 'aprobado' })
+      .send({ cedula: cedulas.c5, tipoCredito: 'CUPO_PLAZO', mockScenario: 'rechazado' })
     solicitudId = res.body.data.solicitud.id
-    // set mockScenario to rechazado on the record for subsequent steps
-    const updated = await prisma.solicitudPEV.update({ where: { id: solicitudId }, data: { mockScenario: 'rechazado' } })
-    if (updated.mockScenario !== 'rechazado') throw new Error('Failed to set mockScenario to rechazado')
+    if (!solicitudId) throw new Error('POST failed in rechazado beforeAll')
   })
 
   afterAll(async () => {

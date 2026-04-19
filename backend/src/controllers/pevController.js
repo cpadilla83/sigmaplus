@@ -18,9 +18,13 @@ async function logAdapter(adapter, operation, request, response, success, error 
 // POST /api/pev/solicitudes — paso 1: datos + cédula adapter
 async function crearSolicitud(req, res) {
   try {
-    const { cedula, monto, plazo, mockScenario = 'aprobado' } = req.body
-    if (!cedula || !monto || !plazo) {
-      return fail(res, 400, 'MISSING_FIELDS', 'cedula, monto y plazo son requeridos')
+    const { cedula, tipoCredito, mockScenario = 'aprobado' } = req.body
+    if (!cedula || !tipoCredito) {
+      return fail(res, 400, 'MISSING_FIELDS', 'cedula y tipoCredito son requeridos')
+    }
+    const TIPOS_VALIDOS = ['CUPO_PLAZO', 'LINEA_CREDITO']
+    if (!TIPOS_VALIDOS.includes(tipoCredito)) {
+      return fail(res, 400, 'INVALID_TIPO', `tipoCredito inválido. Valores permitidos: ${TIPOS_VALIDOS.join(', ')}`)
     }
 
     let resultadoCedula
@@ -53,8 +57,7 @@ async function crearSolicitud(req, res) {
         clienteId: cliente.id,
         usuarioId: req.user.id,
         estado: 'INICIADA',
-        cupoOfertado: parseFloat(monto),
-        plazo: parseInt(plazo),
+        tipoCredito,
         mockScenario,
         resultadoCedula,
       },
