@@ -2,13 +2,18 @@ const { Router } = require('express')
 const { requireAuth } = require('../middleware/auth')
 const { requireRol } = require('../middleware/requireRol')
 const {
-  crearSolicitud, avanzarPaso2, avanzarPaso3, avanzarPaso4, avanzarPaso5, avanzarPaso6,
+  crearSolicitud, avanzarPaso2, avanzarPaso3, avanzarPaso4, avanzarPaso5,
   listarSolicitudes, obtenerSolicitud,
 } = require('../controllers/pevController')
+const { enviarConsentLPDP, verificarConsentLPDP } = require('../controllers/consentController')
 const { listarMatrices, actualizarMatriz } = require('../controllers/matricesController')
 const { listarListas, agregarLista, eliminarLista } = require('../controllers/listasController')
 
 const router = Router()
+
+// Consent LPDP
+router.post('/consent', requireAuth, requireRol('ANALISTA_PEV'), enviarConsentLPDP)
+router.get('/consent/:cedula', requireAuth, verificarConsentLPDP)
 
 // Solicitudes — wizard
 router.post('/solicitudes', requireAuth, requireRol('ANALISTA_PEV'), crearSolicitud)
@@ -16,9 +21,8 @@ router.patch('/solicitudes/:id/paso/2', requireAuth, requireRol('ANALISTA_PEV'),
 router.patch('/solicitudes/:id/paso/3', requireAuth, requireRol('ANALISTA_PEV'), avanzarPaso3)
 router.patch('/solicitudes/:id/paso/4', requireAuth, requireRol('ANALISTA_PEV'), avanzarPaso4)
 router.patch('/solicitudes/:id/paso/5', requireAuth, requireRol('ANALISTA_PEV'), avanzarPaso5)
-router.patch('/solicitudes/:id/paso/6', requireAuth, requireRol('ANALISTA_PEV'), avanzarPaso6)
 
-// Solicitudes — consulta (todos los roles)
+// Solicitudes — consulta
 router.get('/solicitudes', requireAuth, listarSolicitudes)
 router.get('/solicitudes/:id', requireAuth, obtenerSolicitud)
 

@@ -355,3 +355,36 @@ describe('POST /api/pev/listas', () => {
     expect(res.status).toBe(403)
   })
 })
+
+// ── Consent LPDP ─────────────────────────────────────
+describe('Consent LPDP', () => {
+  it('POST /consent guarda celular y email en Cliente y retorna token', async () => {
+    const cookie = await loginAs('ana@sigmaplus.com', 'ana123')
+    const res = await request(app)
+      .post('/api/pev/consent')
+      .set('Cookie', cookie)
+      .send({ cedula: cedulas.c1, celular: '0991234567', email: 'test@test.com', mockScenario: 'aprobado' })
+
+    expect(res.status).toBe(200)
+    expect(res.body.success).toBe(true)
+    expect(res.body.data.token).toBe(cedulas.c1)
+    expect(res.body.data.clienteNombres).toBeTruthy()
+  })
+
+  it('GET /consent/:cedula retorna aceptado tras 2s', async () => {
+    const cookie = await loginAs('ana@sigmaplus.com', 'ana123')
+    await request(app)
+      .post('/api/pev/consent')
+      .set('Cookie', cookie)
+      .send({ cedula: cedulas.c2, celular: '0991234568', email: 'test2@test.com', mockScenario: 'aprobado' })
+
+    await new Promise(r => setTimeout(r, 2100))
+
+    const res = await request(app)
+      .get(`/api/pev/consent/${cedulas.c2}`)
+      .set('Cookie', cookie)
+
+    expect(res.status).toBe(200)
+    expect(res.body.data.aceptado).toBe(true)
+  })
+})
