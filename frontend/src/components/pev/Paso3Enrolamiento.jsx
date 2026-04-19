@@ -14,23 +14,23 @@ export default function Paso3Enrolamiento() {
 
   return (
     <>
-      <h1 className="pev-step-title">Enrolamiento Biométrico</h1>
-      <p className="pev-step-sub">Captura de huella dactilar y envío de código OTP</p>
+      <h1 className="pev-step-title">Enrolamiento Biométrico Facial</h1>
+      <p className="pev-step-sub">Captura facial y envío de código OTP</p>
       {error && <div className="alert alert-error">{error}</div>}
 
       <div className="bio-frame">
-        <div className="bio-scanner">{capturado ? '✅' : '👆'}</div>
+        <div className="bio-scanner">{capturado ? '✅' : '🤳'}</div>
         <div className="bio-status">
           {!capturado ? (
             <>
-              <strong>Listo para capturar</strong>
-              Solicite al cliente colocar el dedo en el lector
+              <strong>Listo para captura facial</strong>
+              Solicite al cliente mirar directamente a la cámara
             </>
           ) : (
             <>
               <strong>{r?.resultadoBiometria?.enrolado ? 'Enrolamiento Exitoso' : 'Error en Biometría'}</strong>
               {r?.resultadoBiometria?.enrolado
-                ? `Calidad: ${r.resultadoBiometria.calidadHuella}% — ${r.resultadoBiometria.huella}`
+                ? `Confianza: ${r.resultadoBiometria.confianza}% — Liveness OK`
                 : r?.resultadoBiometria?.motivo}
             </>
           )}
@@ -48,7 +48,7 @@ export default function Paso3Enrolamiento() {
         {!capturado && <button className="btn btn-secondary" onClick={retroceder}>← Atrás</button>}
         {!capturado ? (
           <button className="btn btn-primary" onClick={handleCapturar} disabled={loading}>
-            {loading ? <><span className="spinner" /> Capturando...</> : 'Capturar Huella'}
+            {loading ? <><span className="spinner" /> Capturando...</> : 'Capturar Rostro'}
           </button>
         ) : (
           <button className="btn btn-primary" onClick={siguientePaso}>
