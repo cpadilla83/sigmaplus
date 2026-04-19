@@ -75,10 +75,7 @@ export default function Paso6Resultado() {
           </div>
         </>
       )}
-      <div className="summary-row">
-        <span className="sr-label">Tasa Anual</span>
-        <span className="sr-val">{oferta?.tasa != null ? `${(oferta.tasa * 100).toFixed(0)}%` : '—'}</span>
-      </div>
+
 
       <div className="pev-actions" style={{ marginTop: 24 }}>
         <button className="btn btn-secondary" onClick={handlePanel}>Ver Panel</button>
