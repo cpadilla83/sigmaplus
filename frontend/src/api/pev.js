@@ -47,3 +47,13 @@ export const agregarListaNegra = (datos) =>
 
 export const eliminarListaNegra = (id) =>
   apiFetch(`${BASE}/listas/${id}`, { method: 'DELETE' })
+
+export const consentLPDP = (datos) =>
+  apiFetch(`${BASE}/consent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(datos),
+  })
+
+export const pollConsent = (cedula) =>
+  apiFetch(`${BASE}/consent/${cedula}`)
