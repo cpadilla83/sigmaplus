@@ -13,12 +13,9 @@ function WizardContent() {
   const { pasoActual } = usePEV()
   const PasoComponent = COMPONENTES[pasoActual]
   return (
-    <div className="page" style={{ maxWidth: 640 }}>
-      <h1 style={{ marginBottom: 24, fontSize: 20 }}>Nueva Solicitud PEV</h1>
-      <WizardShell pasoActual={pasoActual}>
-        <PasoComponent />
-      </WizardShell>
-    </div>
+    <WizardShell pasoActual={pasoActual}>
+      <PasoComponent />
+    </WizardShell>
   )
 }
 
