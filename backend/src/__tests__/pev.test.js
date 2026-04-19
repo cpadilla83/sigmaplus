@@ -105,7 +105,7 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     expect(res.body.data.resultadoValidaciones.edad.ok).toBe(true)
     expect(res.body.data.resultadoValidaciones.listaBlanca).toBeDefined()
     expect(res.body.data.oferta).toBeDefined()
-    expect(res.body.data.verificacionTier).toMatch(/^T[1-5]$/)
+    expect(res.body.data.verificacionTier).toMatch(/^T[12]$/)
     expect(Array.isArray(res.body.data.verificacionesDisparadas)).toBe(true)
   })
 

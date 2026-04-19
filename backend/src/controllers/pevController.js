@@ -280,10 +280,11 @@ async function avanzarPaso4(req, res) {
       let resultadoOtp
       try {
         resultadoOtp = await verificarOTP(codigo, solicitud.mockScenario)
+        await logAdapter('otp', 'verificarOTP', { codigo: '***' }, resultadoOtp, true)
       } catch (e) {
+        await logAdapter('otp', 'verificarOTP', { codigo: '***' }, null, false, e.message)
         return fail(res, 502, 'ADAPTER_ERROR', `Error verificación OTP: ${e.message}`)
       }
-      await logAdapter('otp', 'verificarOTP', { codigo: '***' }, resultadoOtp, true)
 
       if (!resultadoOtp.valido) {
         return fail(res, 422, 'OTP_INVALIDO', resultadoOtp.motivo || 'Código OTP inválido')
