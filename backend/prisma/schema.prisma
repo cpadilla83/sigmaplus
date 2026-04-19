@@ -142,6 +142,7 @@ model SolicitudPEV {
   resultadoFirma        Json?
   resultadoVerificacion Json?
 
+  celular                  String?
   email                    String?
   consentimientoAceptado   Boolean   @default(false)
   consentimientoTs         DateTime?
