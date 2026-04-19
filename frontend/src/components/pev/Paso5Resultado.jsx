@@ -6,8 +6,14 @@ function formatCurrency(n) {
   return n != null ? `$${Number(n).toLocaleString('es-EC', { minimumFractionDigits: 2 })}` : '—'
 }
 
+const PROXIMOS = [
+  { n: 1, color: 'var(--yellow)', title: 'Firma de contrato digital', sub: 'Correo o firma presencial' },
+  { n: 2, color: 'var(--teal)', title: 'Entrega de documentos', sub: 'Pagaré y tabla de amortización' },
+  { n: 3, color: 'var(--dark)', title: 'Activación en sistema de cartera', sub: 'Transferencia o presencial' },
+]
+
 export default function Paso5Resultado() {
-  const { avanzarPaso, resultados, solicitudId, reset, error } = usePEV()
+  const { avanzarPaso, resultados, reset, error } = usePEV()
   const [procesado, setProcesado] = useState(false)
   const navigate = useNavigate()
 
@@ -18,6 +24,7 @@ export default function Paso5Resultado() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const r = resultados[5]
+  const r2 = resultados[2]
 
   if (!procesado) {
     return (
@@ -32,7 +39,7 @@ export default function Paso5Resultado() {
         ) : (
           <>
             <span className="spinner" style={{ width: 40, height: 40, borderWidth: 3, borderColor: 'rgba(232,68,10,.3)', borderTopColor: 'var(--orange)' }} />
-            <p style={{ marginTop: 16, color: 'var(--text-muted)' }}>Procesando desembolso...</p>
+            <p style={{ marginTop: 16, color: 'var(--text-muted)' }}>Generando resultado...</p>
           </>
         )}
       </div>
@@ -42,51 +49,59 @@ export default function Paso5Resultado() {
   const oferta = r?.oferta
   const esCupoPlazo = oferta?.tipo === 'CUPO_PLAZO'
 
-  function handleNueva() { reset(); navigate('/pev/nueva') }
-  function handlePanel() { reset(); navigate('/pev') }
-
   return (
     <>
       <div className="result-hero">
-        <div className="rh-icon">🎉</div>
-        <div className="rh-title">¡Crédito Aprobado y Desembolsado!</div>
-        <div className="rh-id">{solicitudId}</div>
+        <div className="rh-badge">✓ Crédito Pre-Aprobado</div>
+        <div className="rh-name">{r?.cliente?.nombres} {r?.cliente?.apellidos} · CI {r?.cliente?.cedula}</div>
+        <div className="rh-amount">{formatCurrency(oferta?.cupo)}</div>
+        <div className="rh-sub">Matriz {r?.matriz} · {r?.codigoOperacion}</div>
+        <div className="rh-chips">
+          {esCupoPlazo && (
+            <>
+              <div className="rh-chip"><strong>{oferta?.plazo} meses</strong><span>Plazo</span></div>
+              <div className="rh-chip"><strong>{formatCurrency(oferta?.entrada)}</strong><span>Entrada</span></div>
+            </>
+          )}
+          {!esCupoPlazo && (
+            <div className="rh-chip"><strong>Línea renovable</strong><span>Tipo</span></div>
+          )}
+        </div>
       </div>
 
-      <div className="pev-section-label">Resumen del Crédito</div>
+      <div className="pev-section-label">Scores y validaciones</div>
+      <div className="summary-row">
+        <span className="sr-label">Equifax</span>
+        <span className="sr-val" style={{ color: 'var(--green-dk)', fontWeight: 600 }}>{r2?.resultadoEquifax?.score} pts</span>
+      </div>
+      <div className="summary-row">
+        <span className="sr-label">RECOVER</span>
+        <span className="sr-val" style={{ color: 'var(--green-dk)', fontWeight: 600 }}>Aprobado</span>
+      </div>
+      <div className="summary-row">
+        <span className="sr-label">Biometría</span>
+        <span className="sr-val" style={{ color: 'var(--green-dk)', fontWeight: 600 }}>{resultados[3]?.resultadoBiometria?.confianza}%</span>
+      </div>
+      <div className="summary-row">
+        <span className="sr-label">OTP</span>
+        <span className="sr-val" style={{ color: 'var(--green-dk)', fontWeight: 600 }}>Confirmado</span>
+      </div>
 
-      <div className="summary-row">
-        <span className="sr-label">Tipo de Crédito</span>
-        <span className="sr-val">{esCupoPlazo ? 'Cupo con Entrada / Plazo' : 'Línea de Crédito'}</span>
-      </div>
-      <div className="summary-row">
-        <span className="sr-label">{esCupoPlazo ? 'Cupo Aprobado' : 'Límite de Línea'}</span>
-        <span className="sr-val">{formatCurrency(oferta?.cupo)}</span>
-      </div>
-      {esCupoPlazo && (
-        <>
-          <div className="summary-row">
-            <span className="sr-label">Entrada Inicial</span>
-            <span className="sr-val">{formatCurrency(oferta?.entrada)}</span>
+      <div className="pev-section-label" style={{ marginTop: 20 }}>Próximos pasos</div>
+      {PROXIMOS.map(p => (
+        <div key={p.n} className="nstep" style={{ marginBottom: 8 }}>
+          <div className="nstep-n" style={{ background: p.color }}>{p.n}</div>
+          <div className="nstep-i">
+            <div className="nstep-t">{p.title}</div>
+            <div className="nstep-s">{p.sub}</div>
           </div>
-          <div className="summary-row">
-            <span className="sr-label">Plazo</span>
-            <span className="sr-val">{oferta?.plazo} meses</span>
-          </div>
-          <div className="summary-row">
-            <span className="sr-label">Cuota Mensual</span>
-            <span className="sr-val">{formatCurrency(oferta?.cuota)}</span>
-          </div>
-        </>
-      )}
-      <div className="summary-row">
-        <span className="sr-label">Tasa Anual</span>
-        <span className="sr-val">{oferta?.tasa != null ? `${(oferta.tasa * 100).toFixed(0)}%` : '—'}</span>
-      </div>
+          <span className="tag-gray">Pendiente</span>
+        </div>
+      ))}
 
       <div className="pev-actions" style={{ marginTop: 24 }}>
-        <button className="btn btn-secondary" onClick={handlePanel}>Ver Panel</button>
-        <button className="btn btn-primary" onClick={handleNueva}>Nueva Solicitud</button>
+        <button className="btn btn-secondary" onClick={() => { reset(); navigate('/pev') }}>Ver Panel</button>
+        <button className="btn btn-primary" onClick={() => { reset(); navigate('/pev/nueva') }}>Nueva Solicitud</button>
       </div>
     </>
   )
