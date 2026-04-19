@@ -330,7 +330,7 @@ async function avanzarPaso6(req, res) {
 
     const updated = await prisma.solicitudPEV.update({
       where: { id },
-      data: { estado: 'DESEMBOLSADA' },
+      data: { estado: 'ACTIVADA' },
       include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
     })
 
@@ -338,7 +338,7 @@ async function avanzarPaso6(req, res) {
       ? { tipo: 'CUPO_PLAZO', cupo: updated.cupoOfertado, entrada: updated.entrada, plazo: updated.plazo, cuota: updated.cuota, tasa: updated.tasa }
       : { tipo: 'LINEA_CREDITO', cupo: updated.cupoOfertado, tasa: updated.tasa }
 
-    return ok(res, { solicitud: updated, estado: 'DESEMBOLSADA', oferta })
+    return ok(res, { solicitud: updated, estado: 'ACTIVADA', oferta })
   } catch (e) {
     return fail(res, 500, 'DB_ERROR', e.message)
   }
@@ -350,7 +350,7 @@ async function listarSolicitudes(req, res) {
     const page = Math.max(1, parseInt(req.query.page) || 1)
     const limit = Math.min(50, parseInt(req.query.limit) || 10)
 
-    const ESTADOS_VALIDOS = ['INICIADA', 'PRECALIFICADA', 'ENROLAMIENTO', 'VERIFICACION', 'DOCUMENTADO', 'APROBADA', 'RECHAZADA', 'DESEMBOLSADA']
+    const ESTADOS_VALIDOS = ['INICIADA', 'PRECALIFICADA', 'ENROLAMIENTO', 'VERIFICACION', 'DOCUMENTADO', 'APROBADA', 'RECHAZADA', 'ACTIVADA']
     if (req.query.estado && !ESTADOS_VALIDOS.includes(req.query.estado)) {
       return fail(res, 400, 'INVALID_ESTADO', `Estado inválido. Valores permitidos: ${ESTADOS_VALIDOS.join(', ')}`)
     }

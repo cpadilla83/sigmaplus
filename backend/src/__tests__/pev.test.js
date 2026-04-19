@@ -140,13 +140,13 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     expect(res.body.data.resultadoDocumentos.codigoEntrega).toBeTruthy()
   })
 
-  it('paso 6 — desembolso: estado DESEMBOLSADA con oferta', async () => {
+  it('paso 6 — activación: estado ACTIVADA con oferta', async () => {
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${solicitudId}/paso/6`)
       .set('Cookie', cookie)
 
     expect(res.status).toBe(200)
-    expect(res.body.data.estado).toBe('DESEMBOLSADA')
+    expect(res.body.data.estado).toBe('ACTIVADA')
     expect(res.body.data.oferta).toBeDefined()
     expect(res.body.data.oferta.cupo).toBeGreaterThan(0)
     expect(res.body.data.oferta.tipo).toBe('CUPO_PLAZO')

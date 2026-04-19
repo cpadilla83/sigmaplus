@@ -35,7 +35,7 @@ enum EstadoPEV {
   DOCUMENTADO
   APROBADA
   RECHAZADA
-  DESEMBOLSADA
+  ACTIVADA
 }
 
 enum EstadoCredito {
