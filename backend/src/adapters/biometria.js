@@ -1,11 +1,23 @@
 const SCENARIOS = {
-  aprobado: { enrolado: true, calidadHuella: 95, huella: 'PULGAR_DERECHO' },
-  rechazado: { enrolado: false, calidadHuella: 30, motivo: 'Calidad de huella insuficiente (mín 60%)' },
+  aprobado: {
+    enrolado: true,
+    tipo: 'facial',
+    confianza: 98.5,
+    livenessCheck: true,
+    descripcion: 'Reconocimiento facial exitoso',
+  },
+  rechazado: {
+    enrolado: false,
+    tipo: 'facial',
+    confianza: 41.2,
+    livenessCheck: false,
+    motivo: 'Confianza insuficiente en reconocimiento facial (mín 70%)',
+  },
 }
 
 async function enrolarBiometria(cedula, scenario = 'aprobado') {
-  if (scenario === 'error') throw new Error('Dispositivo biométrico no disponible')
-  return SCENARIOS[scenario]
+  if (scenario === 'error') throw new Error('Cámara biométrica no disponible')
+  return SCENARIOS[scenario] ?? SCENARIOS.aprobado
 }
 
 module.exports = { enrolarBiometria }

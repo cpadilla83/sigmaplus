@@ -8,6 +8,7 @@ const { enrolarBiometria } = require('../adapters/biometria')
 const { enviarOTP, verificarOTP } = require('../adapters/otp')
 const { registrarFirma } = require('../adapters/firma')
 const { verificarIdentidad } = require('../adapters/verificacion')
+const { generarYFirmarDocumentos } = require('../adapters/documentos')
 
 async function logAdapter(adapter, operation, request, response, success, error = null) {
   await prisma.integrationLog.create({
@@ -268,8 +269,43 @@ async function avanzarPaso4(req, res) {
   }
 }
 
-// PATCH /api/pev/solicitudes/:id/paso/5 — desembolso final
+// PATCH /api/pev/solicitudes/:id/paso/5 — firma de documentos
 async function avanzarPaso5(req, res) {
+  try {
+    const { id } = req.params
+    const solicitud = await prisma.solicitudPEV.findUnique({
+      where: { id },
+      include: { cliente: true },
+    })
+    if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
+    if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
+    if (solicitud.estado !== 'VERIFICACION') {
+      return fail(res, 422, 'INVALID_STATE', 'La solicitud debe estar en VERIFICACION para firmar documentos')
+    }
+
+    let resultadoDocumentos
+    try {
+      resultadoDocumentos = await generarYFirmarDocumentos(solicitud.cliente.cedula, solicitud.mockScenario)
+    } catch (e) {
+      await logAdapter('documentos', 'generarYFirmarDocumentos', { cedula: solicitud.cliente.cedula }, null, false, e.message)
+      return fail(res, 502, 'ADAPTER_ERROR', `Error servicio documentos: ${e.message}`)
+    }
+
+    await logAdapter('documentos', 'generarYFirmarDocumentos', { cedula: solicitud.cliente.cedula }, resultadoDocumentos, true)
+
+    await prisma.solicitudPEV.update({
+      where: { id },
+      data: { estado: 'DOCUMENTADO' },
+    })
+
+    return ok(res, { estado: 'DOCUMENTADO', resultadoDocumentos })
+  } catch (e) {
+    return fail(res, 500, 'DB_ERROR', e.message)
+  }
+}
+
+// PATCH /api/pev/solicitudes/:id/paso/6 — desembolso final
+async function avanzarPaso6(req, res) {
   try {
     const { id } = req.params
     const solicitud = await prisma.solicitudPEV.findUnique({
@@ -278,22 +314,18 @@ async function avanzarPaso5(req, res) {
     })
     if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
     if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
-
-    if (solicitud.estado !== 'VERIFICACION') {
-      return fail(res, 422, 'INVALID_STATE', 'La solicitud debe estar en VERIFICACION para desembolsar')
+    if (solicitud.estado !== 'DOCUMENTADO') {
+      return fail(res, 422, 'INVALID_STATE', 'La solicitud debe estar en DOCUMENTADO para desembolsar')
     }
 
-    let oferta
     if (solicitud.tipoCredito === 'CUPO_PLAZO') {
       if (solicitud.cupoOfertado == null || solicitud.entrada == null || solicitud.plazo == null || solicitud.cuota == null || solicitud.tasa == null) {
         return fail(res, 422, 'INVALID_STATE', 'Solicitud sin oferta calculada — complete el paso 2 primero')
       }
-      oferta = { tipo: 'CUPO_PLAZO', cupo: solicitud.cupoOfertado, entrada: solicitud.entrada, plazo: solicitud.plazo, cuota: solicitud.cuota, tasa: solicitud.tasa }
     } else {
       if (solicitud.cupoOfertado == null || solicitud.tasa == null) {
         return fail(res, 422, 'INVALID_STATE', 'Solicitud sin oferta calculada — complete el paso 2 primero')
       }
-      oferta = { tipo: 'LINEA_CREDITO', cupo: solicitud.cupoOfertado, tasa: solicitud.tasa }
     }
 
     const updated = await prisma.solicitudPEV.update({
@@ -301,6 +333,10 @@ async function avanzarPaso5(req, res) {
       data: { estado: 'DESEMBOLSADA' },
       include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
     })
+
+    const oferta = updated.tipoCredito === 'CUPO_PLAZO'
+      ? { tipo: 'CUPO_PLAZO', cupo: updated.cupoOfertado, entrada: updated.entrada, plazo: updated.plazo, cuota: updated.cuota, tasa: updated.tasa }
+      : { tipo: 'LINEA_CREDITO', cupo: updated.cupoOfertado, tasa: updated.tasa }
 
     return ok(res, { solicitud: updated, estado: 'DESEMBOLSADA', oferta })
   } catch (e) {
@@ -314,7 +350,7 @@ async function listarSolicitudes(req, res) {
     const page = Math.max(1, parseInt(req.query.page) || 1)
     const limit = Math.min(50, parseInt(req.query.limit) || 10)
 
-    const ESTADOS_VALIDOS = ['INICIADA', 'PRECALIFICADA', 'ENROLAMIENTO', 'VERIFICACION', 'APROBADA', 'RECHAZADA', 'DESEMBOLSADA']
+    const ESTADOS_VALIDOS = ['INICIADA', 'PRECALIFICADA', 'ENROLAMIENTO', 'VERIFICACION', 'DOCUMENTADO', 'APROBADA', 'RECHAZADA', 'DESEMBOLSADA']
     if (req.query.estado && !ESTADOS_VALIDOS.includes(req.query.estado)) {
       return fail(res, 400, 'INVALID_ESTADO', `Estado inválido. Valores permitidos: ${ESTADOS_VALIDOS.join(', ')}`)
     }
@@ -357,4 +393,4 @@ async function obtenerSolicitud(req, res) {
   }
 }
 
-module.exports = { crearSolicitud, avanzarPaso2, avanzarPaso3, avanzarPaso4, avanzarPaso5, listarSolicitudes, obtenerSolicitud }
+module.exports = { crearSolicitud, avanzarPaso2, avanzarPaso3, avanzarPaso4, avanzarPaso5, avanzarPaso6, listarSolicitudes, obtenerSolicitud }

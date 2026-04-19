@@ -2,7 +2,7 @@ const { Router } = require('express')
 const { requireAuth } = require('../middleware/auth')
 const { requireRol } = require('../middleware/requireRol')
 const {
-  crearSolicitud, avanzarPaso2, avanzarPaso3, avanzarPaso4, avanzarPaso5,
+  crearSolicitud, avanzarPaso2, avanzarPaso3, avanzarPaso4, avanzarPaso5, avanzarPaso6,
   listarSolicitudes, obtenerSolicitud,
 } = require('../controllers/pevController')
 const { listarMatrices, actualizarMatriz } = require('../controllers/matricesController')
@@ -16,6 +16,7 @@ router.patch('/solicitudes/:id/paso/2', requireAuth, requireRol('ANALISTA_PEV'),
 router.patch('/solicitudes/:id/paso/3', requireAuth, requireRol('ANALISTA_PEV'), avanzarPaso3)
 router.patch('/solicitudes/:id/paso/4', requireAuth, requireRol('ANALISTA_PEV'), avanzarPaso4)
 router.patch('/solicitudes/:id/paso/5', requireAuth, requireRol('ANALISTA_PEV'), avanzarPaso5)
+router.patch('/solicitudes/:id/paso/6', requireAuth, requireRol('ANALISTA_PEV'), avanzarPaso6)
 
 // Solicitudes — consulta (todos los roles)
 router.get('/solicitudes', requireAuth, listarSolicitudes)

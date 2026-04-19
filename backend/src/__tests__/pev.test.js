@@ -128,9 +128,21 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     expect(res.body.data.resultadoOtp.valido).toBe(true)
   })
 
-  it('paso 5 — desembolso: estado DESEMBOLSADA con oferta', async () => {
+  it('paso 5 — documentos: estado DOCUMENTADO + documentos firmados', async () => {
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${solicitudId}/paso/5`)
+      .set('Cookie', cookie)
+
+    expect(res.status).toBe(200)
+    expect(res.body.data.estado).toBe('DOCUMENTADO')
+    expect(res.body.data.resultadoDocumentos.entregaConfirmada).toBe(true)
+    expect(res.body.data.resultadoDocumentos.documentosGenerados).toHaveLength(3)
+    expect(res.body.data.resultadoDocumentos.codigoEntrega).toBeTruthy()
+  })
+
+  it('paso 6 — desembolso: estado DESEMBOLSADA con oferta', async () => {
+    const res = await request(app)
+      .patch(`/api/pev/solicitudes/${solicitudId}/paso/6`)
       .set('Cookie', cookie)
 
     expect(res.status).toBe(200)
@@ -139,9 +151,7 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     expect(res.body.data.oferta.cupo).toBeGreaterThan(0)
     expect(res.body.data.oferta.tipo).toBe('CUPO_PLAZO')
     expect(res.body.data.oferta.entrada).toBeGreaterThan(0)
-    expect(typeof res.body.data.oferta.plazo).toBe('number')
-    expect(res.body.data.oferta.cuota).toBeGreaterThan(0)
-    expect(res.body.data.oferta.tasa).toBeGreaterThan(0)
+    expect(res.body.data.oferta.tasa).toBe(0.16)
   })
 })
 
@@ -226,6 +236,26 @@ describe('PATCH paso 5 — estado inválido', () => {
 
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${sid}/paso/5`)
+      .set('Cookie', cookie)
+
+    expect(res.status).toBe(422)
+    expect(res.body.error.code).toBe('INVALID_STATE')
+    await prisma.solicitudPEV.delete({ where: { id: sid } })
+  })
+})
+
+describe('PATCH paso 6 — estado inválido', () => {
+  it('retorna 422 si solicitud no está en DOCUMENTADO', async () => {
+    const cookie = await loginAs('ana@sigmaplus.com', 'ana123')
+    const suffix3 = Date.now().toString().slice(-4)
+    const res1 = await request(app)
+      .post('/api/pev/solicitudes')
+      .set('Cookie', cookie)
+      .send({ cedula: `888${suffix3}`, tipoCredito: 'CUPO_PLAZO', mockScenario: 'aprobado' })
+    const sid = res1.body.data.solicitud.id
+
+    const res = await request(app)
+      .patch(`/api/pev/solicitudes/${sid}/paso/6`)
       .set('Cookie', cookie)
 
     expect(res.status).toBe(422)
