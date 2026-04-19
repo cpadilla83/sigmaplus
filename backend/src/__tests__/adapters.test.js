@@ -49,10 +49,10 @@ describe('Adapters — escenario aprobado', () => {
 })
 
 describe('Adapters — escenario rechazado', () => {
-  it('cedula retorna valida:false', async () => {
+  it('cedula retorna valida:true (rechazo ocurre en equifax)', async () => {
     const r = await consultarCedula('1234567890', 'rechazado')
-    expect(r.valida).toBe(false)
-    expect(r.motivo).toBeDefined()
+    expect(r.valida).toBe(true)
+    expect(r.nombres).toBeDefined()
   })
   it('equifax retorna aprobado:false', async () => {
     const r = await consultarEquifax('1234567890', 'rechazado')

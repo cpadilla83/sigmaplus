@@ -257,43 +257,32 @@ async function avanzarPaso4(req, res) {
   }
 }
 
-// PATCH /api/pev/solicitudes/:id/paso/5 — calcular resultado final
+// PATCH /api/pev/solicitudes/:id/paso/5 — desembolso final
 async function avanzarPaso5(req, res) {
   try {
     const { id } = req.params
-    const solicitud = await prisma.solicitudPEV.findUnique({ where: { id }, include: { cliente: true } })
+    const solicitud = await prisma.solicitudPEV.findUnique({
+      where: { id },
+      include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
+    })
     if (!solicitud) return fail(res, 404, 'NOT_FOUND', 'Solicitud no encontrada')
     if (solicitud.usuarioId !== req.user.id) return fail(res, 403, 'FORBIDDEN', 'Sin permiso')
 
     if (solicitud.estado !== 'VERIFICACION') {
-      return fail(res, 422, 'INVALID_STATE', 'La solicitud no está en el paso correcto para finalizar')
-    }
-
-    const { resultadoEquifax: eq, resultadoRecover: rec, resultadoListas: lis,
-            resultadoBiometria: bio, resultadoOtp: otp } = solicitud
-
-    let estadoFinal = 'APROBADA'
-    let motivo = null
-
-    if (eq && !eq.aprobado) {
-      estadoFinal = 'RECHAZADA'; motivo = `Score Equifax insuficiente: ${eq.score}`
-    } else if (rec && rec.enListaNegra) {
-      estadoFinal = 'RECHAZADA'; motivo = rec.motivo
-    } else if (lis && lis.bloqueado) {
-      estadoFinal = 'RECHAZADA'; motivo = `Lista ${lis.lista}: ${lis.motivo}`
-    } else if (bio && !bio.enrolado) {
-      estadoFinal = 'RECHAZADA'; motivo = bio.motivo
-    } else if (otp && !otp.valido) {
-      estadoFinal = 'RECHAZADA'; motivo = otp.motivo
+      return fail(res, 422, 'INVALID_STATE', 'La solicitud debe estar en VERIFICACION para desembolsar')
     }
 
     const updated = await prisma.solicitudPEV.update({
       where: { id },
-      data: { estado: estadoFinal },
+      data: { estado: 'DESEMBOLSADA' },
       include: { cliente: true, usuario: { select: { id: true, nombre: true, rol: true } } },
     })
 
-    return ok(res, { solicitud: updated, estadoFinal, motivo })
+    const oferta = updated.tipoCredito === 'CUPO_PLAZO'
+      ? { tipo: 'CUPO_PLAZO', cupo: updated.cupoOfertado, entrada: updated.entrada, plazo: updated.plazo, cuota: updated.cuota, tasa: updated.tasa }
+      : { tipo: 'LINEA_CREDITO', cupo: updated.cupoOfertado, tasa: updated.tasa }
+
+    return ok(res, { solicitud: updated, estado: 'DESEMBOLSADA', oferta })
   } catch (e) {
     return fail(res, 500, 'DB_ERROR', e.message)
   }
@@ -305,7 +294,7 @@ async function listarSolicitudes(req, res) {
     const page = Math.max(1, parseInt(req.query.page) || 1)
     const limit = Math.min(50, parseInt(req.query.limit) || 10)
 
-    const ESTADOS_VALIDOS = ['INICIADA', 'PRECALIFICADA', 'ENROLAMIENTO', 'VERIFICACION', 'APROBADA', 'RECHAZADA']
+    const ESTADOS_VALIDOS = ['INICIADA', 'PRECALIFICADA', 'ENROLAMIENTO', 'VERIFICACION', 'APROBADA', 'RECHAZADA', 'DESEMBOLSADA']
     if (req.query.estado && !ESTADOS_VALIDOS.includes(req.query.estado)) {
       return fail(res, 400, 'INVALID_ESTADO', `Estado inválido. Valores permitidos: ${ESTADOS_VALIDOS.join(', ')}`)
     }

@@ -128,14 +128,15 @@ describe('Wizard PEV completo — escenario aprobado', () => {
     expect(res.body.data.resultadoOtp.valido).toBe(true)
   })
 
-  it('paso 5 — resultado: estado queda APROBADA', async () => {
+  it('paso 5 — desembolso: estado DESEMBOLSADA con oferta', async () => {
     const res = await request(app)
       .patch(`/api/pev/solicitudes/${solicitudId}/paso/5`)
       .set('Cookie', cookie)
 
     expect(res.status).toBe(200)
-    expect(res.body.data.estadoFinal).toBe('APROBADA')
-    expect(res.body.data.motivo).toBeNull()
+    expect(res.body.data.estado).toBe('DESEMBOLSADA')
+    expect(res.body.data.oferta).toBeDefined()
+    expect(res.body.data.oferta.cupo).toBeGreaterThan(0)
   })
 })
 
@@ -172,6 +173,26 @@ describe('Wizard PEV completo — escenario rechazado', () => {
 
   it('flujo termina en paso 2 cuando RECHAZADA', async () => {
     expect(solicitudId).toBeTruthy()
+  })
+})
+
+describe('PATCH paso 5 — estado inválido', () => {
+  it('retorna 422 si solicitud no está en VERIFICACION', async () => {
+    const cookie = await loginAs('ana@sigmaplus.com', 'ana123')
+    const suffix2 = Date.now().toString().slice(-4)
+    const res1 = await request(app)
+      .post('/api/pev/solicitudes')
+      .set('Cookie', cookie)
+      .send({ cedula: `777${suffix2}`, tipoCredito: 'CUPO_PLAZO', mockScenario: 'aprobado' })
+    const sid = res1.body.data.solicitud.id
+
+    const res = await request(app)
+      .patch(`/api/pev/solicitudes/${sid}/paso/5`)
+      .set('Cookie', cookie)
+
+    expect(res.status).toBe(422)
+    expect(res.body.error.code).toBe('INVALID_STATE')
+    await prisma.solicitudPEV.delete({ where: { id: sid } })
   })
 })
 
