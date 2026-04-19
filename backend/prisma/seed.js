@@ -364,7 +364,7 @@ async function main() {
     { variable: 'cupo_maximo',  umbralBajo: 3000, umbralMedio: 8000,  umbralAlto: 15000, descripcion: 'Cupo máximo aprobado (CUPO_PLAZO)' },
     { variable: 'entrada_pct',  umbralBajo: 0.15, umbralMedio: 0.10,  umbralAlto: 0.05,  descripcion: 'Porcentaje de entrada inicial (CUPO_PLAZO)' },
     { variable: 'plazo_meses',  umbralBajo: 36,   umbralMedio: 24,    umbralAlto: 18,    descripcion: 'Plazo en meses (CUPO_PLAZO)' },
-    { variable: 'tasa_anual',   umbralBajo: 0.24, umbralMedio: 0.20,  umbralAlto: 0.16,  descripcion: 'Tasa de interés anual (ambos tipos)' },
+    { variable: 'tasa_anual',   umbralBajo: 0.16, umbralMedio: 0.16,  umbralAlto: 0.16,  descripcion: 'Tasa de interés anual (ambos tipos) — máx. BCE consumo' },
     { variable: 'limite_linea', umbralBajo: 2000, umbralMedio: 5000,  umbralAlto: 10000, descripcion: 'Límite de línea de crédito (LINEA_CREDITO)' },
   ]
   for (const m of matrizData) {
