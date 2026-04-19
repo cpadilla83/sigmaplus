@@ -375,4 +375,6 @@ a { color: var(--orange); text-decoration: none; }
 .cedula-wrap { position: relative; margin-bottom: 8px; }
 .cedula-input { padding-left: 42px !important; font-size: 16px; font-weight: 600; height: 48px; letter-spacing: .5px; font-family: var(--font-mono); }
 .cedula-ic { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); font-size: 16px; pointer-events: none; }
+.tag-ok   { display:inline-flex; align-items:center; font-size:10.5px; font-weight:600; padding:2px 8px; border-radius:20px; background:var(--green-lt); color:var(--green-dk); }
+.tag-fail { display:inline-flex; align-items:center; font-size:10.5px; font-weight:600; padding:2px 8px; border-radius:20px; background:var(--red-lt); color:var(--red-dk); }
 .cedula-hint { font-size: 11px; color: var(--text-light); margin-bottom: 16px; }
