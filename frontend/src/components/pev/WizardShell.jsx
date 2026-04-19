@@ -1,10 +1,9 @@
 const PASOS = [
   { n: 1, label: 'Datos' },
   { n: 2, label: 'Validación' },
-  { n: 3, label: 'Biometría' },
+  { n: 3, label: 'Enrolamiento' },
   { n: 4, label: 'Verificación' },
-  { n: 5, label: 'Documentos' },
-  { n: 6, label: 'Activación' },
+  { n: 5, label: 'Resultado' },
 ]
 
 export default function WizardShell({ pasoActual, children }) {
