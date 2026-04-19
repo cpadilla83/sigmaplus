@@ -73,10 +73,6 @@ export default function Paso6Resultado() {
             <span className="sr-label">Plazo</span>
             <span className="sr-val">{oferta?.plazo} meses</span>
           </div>
-          <div className="summary-row">
-            <span className="sr-label">Cuota Mensual</span>
-            <span className="sr-val">{formatCurrency(oferta?.cuota)}</span>
-          </div>
         </>
       )}
       <div className="summary-row">

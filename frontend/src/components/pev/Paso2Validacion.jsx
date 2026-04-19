@@ -74,7 +74,6 @@ export default function Paso2Validacion() {
               <>
                 <span className="offer-pill">Entrada: {formatCurrency(r.oferta.entrada)}</span>
                 <span className="offer-pill">Plazo: {r.oferta.plazo} meses</span>
-                <span className="offer-pill">Cuota: {formatCurrency(r.oferta.cuota)}/mes</span>
                 <span className="offer-pill">Tasa: {(r.oferta.tasa * 100).toFixed(0)}% anual</span>
               </>
             ) : (
