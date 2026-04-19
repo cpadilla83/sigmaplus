@@ -19,7 +19,7 @@ function DocRow({ nombre, paginas, firmado, fechaFirma }) {
 
 export default function Paso5Documentos() {
   const { avanzarPaso, siguientePaso, retroceder, loading, error, resultados } = usePEV()
-  const [procesado, setProcesado] = useState(false)
+  const [procesado, setProcesado] = useState(!!resultados[5])
 
   async function handleFirmar() {
     const ok = await avanzarPaso(5)

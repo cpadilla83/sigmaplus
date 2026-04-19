@@ -54,7 +54,7 @@ function FirmaCard({ label, sub, ok }) {
 export default function Paso4Verificacion() {
   const { avanzarPaso, siguientePaso, retroceder, loading, error, resultados } = usePEV()
   const [codigo, setCodigo] = useState('')
-  const [verificado, setVerificado] = useState(false)
+  const [verificado, setVerificado] = useState(!!resultados[4])
 
   async function handleVerificar(e) {
     e.preventDefault()

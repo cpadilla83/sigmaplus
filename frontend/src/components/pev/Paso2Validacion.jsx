@@ -19,7 +19,7 @@ function formatCurrency(n) {
 export default function Paso2Validacion() {
   const { avanzarPaso, siguientePaso, retroceder, loading, error, resultados, reset } = usePEV()
   const navigate = useNavigate()
-  const [validado, setValidado] = useState(false)
+  const [validado, setValidado] = useState(!!resultados[2])
 
   async function handleValidar() {
     const ok = await avanzarPaso(2)

@@ -3,7 +3,7 @@ import { usePEV } from '../../hooks/usePEV'
 
 export default function Paso3Enrolamiento() {
   const { avanzarPaso, siguientePaso, retroceder, loading, error, resultados } = usePEV()
-  const [capturado, setCapturado] = useState(false)
+  const [capturado, setCapturado] = useState(!!resultados[3])
 
   async function handleCapturar() {
     const ok = await avanzarPaso(3)
