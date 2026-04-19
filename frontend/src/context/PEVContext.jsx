@@ -13,23 +13,35 @@ export function PEVProvider({ children }) {
 
   async function avanzarPaso1(datos) {
     setLoading(true); setError(null)
-    const res = await apiCrear(datos)
-    setLoading(false)
-    if (!res.success) { setError(res.error?.message || 'Error'); return false }
-    setSolicitudId(res.data.solicitud.id)
-    setTipoCredito(res.data.solicitud.tipoCredito)
-    setResultados(prev => ({ ...prev, 1: res.data }))
-    setPasoActual(2)
-    return true
+    try {
+      const res = await apiCrear(datos)
+      if (!res.success) { setError(res.error?.message || 'Error'); return false }
+      setSolicitudId(res.data.solicitud.id)
+      setTipoCredito(res.data.solicitud.tipoCredito)
+      setResultados(prev => ({ ...prev, 1: res.data }))
+      setPasoActual(2)
+      return true
+    } catch (e) {
+      setError(e.message || 'Error de conexión')
+      return false
+    } finally {
+      setLoading(false)
+    }
   }
 
   async function avanzarPaso(n, datos = {}) {
     setLoading(true); setError(null)
-    const res = await apiAvanzar(solicitudId, n, datos)
-    setLoading(false)
-    if (!res.success) { setError(res.error?.message || 'Error'); return false }
-    setResultados(prev => ({ ...prev, [n]: res.data }))
-    return true
+    try {
+      const res = await apiAvanzar(solicitudId, n, datos)
+      if (!res.success) { setError(res.error?.message || 'Error'); return false }
+      setResultados(prev => ({ ...prev, [n]: res.data }))
+      return true
+    } catch (e) {
+      setError(e.message || 'Error de conexión')
+      return false
+    } finally {
+      setLoading(false)
+    }
   }
 
   function siguientePaso() {
