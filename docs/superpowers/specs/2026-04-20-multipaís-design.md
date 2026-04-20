@@ -168,9 +168,9 @@ El `texto` completo del consentimiento no se expone en la API — solo lo usa el
 
 ## Validación del documento de identidad
 
-- **Frontend:** valida largo (`longitud`) y formato (`regex`) antes de enviar el formulario.
+- **Frontend:** valida largo (`longitud`) si no es `null`, y formato (`regex`) antes de enviar el formulario. Para RUT chileno (`longitud: null`) el input no tiene `maxLength` fijo.
 - **Backend adapter `cedula.js`:** valida el formato con `countryConfig.idDocumento.regex` antes de consultar el servicio externo.
-- **Modo mock:** el adapter ignora la validación real de RUT/cédula y retorna datos mock; el regex solo se aplica en modo producción.
+- **Modo mock:** el adapter valida el formato con el regex siempre (mock y producción); lo que omite en modo mock es la consulta al servicio externo real.
 
 ---
 
