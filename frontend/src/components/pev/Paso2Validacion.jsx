@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePEV } from '../../hooks/usePEV'
-
-function formatCurrency(n) {
-  return n != null ? `$${Number(n).toLocaleString('es-EC', { minimumFractionDigits: 2 })}` : '—'
-}
+import { useCountry } from '../../hooks/useCountry'
 
 const CHECK_LABELS = {
   edad:           'Rango de edad (18–78 años)',
@@ -41,17 +38,21 @@ function buildChecks(data) {
 
 export default function Paso2Validacion() {
   const { avanzarPaso, siguientePaso, retroceder, loading, error, resultados, reset } = usePEV()
+  const { moneda } = useCountry()
   const navigate = useNavigate()
 
   const [consultado, setConsultado] = useState(!!resultados[2])
   const [visibles, setVisibles] = useState(resultados[2] ? 10 : 0)
 
+  function formatCurrency(n) {
+    return n != null
+      ? `$${Number(n).toLocaleString(moneda.locale, { minimumFractionDigits: moneda.decimales, maximumFractionDigits: moneda.decimales })}`
+      : '—'
+  }
+
   async function handleValidar() {
     const ok = await avanzarPaso(2)
-    if (ok) {
-      setConsultado(true)
-      setVisibles(0)
-    }
+    if (ok) { setConsultado(true); setVisibles(0) }
   }
 
   const r = resultados[2]

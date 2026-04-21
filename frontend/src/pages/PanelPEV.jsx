@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { listarSolicitudes } from '../api/pev'
 import { useAuth } from '../hooks/useAuth'
+import { useCountry } from '../hooks/useCountry'
 
 const ESTADOS = ['', 'INICIADA', 'PRECALIFICADA', 'ENROLAMIENTO', 'VERIFICACION', 'APROBADA', 'RECHAZADA']
 
@@ -12,6 +13,7 @@ export default function PanelPEV() {
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(null)
   const { user } = useAuth()
+  const { moneda } = useCountry()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -64,7 +66,9 @@ export default function PanelPEV() {
                   <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{s.id.slice(0, 8)}…</td>
                   <td>{s.cliente?.cedula}</td>
                   <td>{s.cliente?.nombres} {s.cliente?.apellidos}</td>
-                  <td>${s.cupoOfertado?.toLocaleString()}</td>
+                  <td>{s.cupoOfertado != null
+                    ? `$${Number(s.cupoOfertado).toLocaleString(moneda.locale, { minimumFractionDigits: moneda.decimales, maximumFractionDigits: moneda.decimales })}`
+                    : '—'}</td>
                   <td>{s.plazo}m</td>
                   <td><span className={`badge badge-${s.estado?.toLowerCase()}`}>{s.estado}</span></td>
                   <td>{s.usuario?.nombre}</td>

@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { usePEV } from '../../hooks/usePEV'
-
-function formatCurrency(n) {
-  return n != null ? `$${Number(n).toLocaleString('es-EC', { minimumFractionDigits: 2 })}` : '—'
-}
+import { useCountry } from '../../hooks/useCountry'
 
 const PROXIMOS = [
   { n: 1, color: 'var(--yellow)', title: 'Firma de contrato digital', sub: 'Correo o firma presencial' },
@@ -14,8 +11,15 @@ const PROXIMOS = [
 
 export default function Paso5Resultado() {
   const { avanzarPaso, resultados, reset, error } = usePEV()
+  const { moneda } = useCountry()
   const [procesado, setProcesado] = useState(false)
   const navigate = useNavigate()
+
+  function formatCurrency(n) {
+    return n != null
+      ? `$${Number(n).toLocaleString(moneda.locale, { minimumFractionDigits: moneda.decimales, maximumFractionDigits: moneda.decimales })}`
+      : '—'
+  }
 
   useEffect(() => {
     if (!procesado) {
