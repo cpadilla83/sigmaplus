@@ -13,7 +13,7 @@ export default function PanelPEV() {
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(null)
   const { user } = useAuth()
-  const { moneda } = useCountry()
+  const { moneda, idDocumento } = useCountry()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -54,7 +54,7 @@ export default function PanelPEV() {
           <table className="table">
             <thead>
               <tr>
-                <th>ID</th><th>Cédula</th><th>Cliente</th><th>Monto</th><th>Plazo</th>
+                <th>ID</th><th>{idDocumento.labelCorto}</th><th>Cliente</th><th>Monto</th><th>Plazo</th>
                 <th>Estado</th><th>Analista</th><th>Fecha</th>
               </tr>
             </thead>

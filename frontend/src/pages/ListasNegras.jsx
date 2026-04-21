@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { listarListas, agregarListaNegra, eliminarListaNegra } from '../api/pev'
+import { useCountry } from '../hooks/useCountry'
 
-function AgregarModal({ onClose, onAdded }) {
+function AgregarModal({ onClose, onAdded, idDocumento }) {
   const [form, setForm] = useState({ cedula: '', nombre: '', lista: 'INTERNA', motivo: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
@@ -24,7 +25,7 @@ function AgregarModal({ onClose, onAdded }) {
         {error && <div className="alert alert-error">{error}</div>}
         <form onSubmit={handleSave}>
           <div className="form-group">
-            <label className="form-label">Cédula</label>
+            <label className="form-label">{idDocumento.labelCorto}</label>
             <input className="form-input" value={form.cedula} onChange={e => set('cedula', e.target.value)} required />
           </div>
           <div className="form-group">
@@ -57,6 +58,7 @@ export default function ListasNegras() {
   const [entradas, setEntradas] = useState([])
   const [mostrando, setMostrando] = useState(false)
   const [fetchError, setFetchError] = useState(null)
+  const { idDocumento } = useCountry()
 
   useEffect(() => {
     listarListas()
@@ -83,7 +85,7 @@ export default function ListasNegras() {
       <div className="card" style={{ padding: 0 }}>
         <table className="table">
           <thead>
-            <tr><th>Cédula</th><th>Nombre</th><th>Lista</th><th>Motivo</th><th>Fecha</th><th>Acciones</th></tr>
+            <tr><th>{idDocumento.labelCorto}</th><th>Nombre</th><th>Lista</th><th>Motivo</th><th>Fecha</th><th>Acciones</th></tr>
           </thead>
           <tbody>
             {entradas.length === 0 ? (
@@ -105,6 +107,7 @@ export default function ListasNegras() {
         <AgregarModal
           onClose={() => setMostrando(false)}
           onAdded={entrada => { setEntradas(prev => [entrada, ...prev]); setMostrando(false) }}
+          idDocumento={idDocumento}
         />
       )}
     </div>
