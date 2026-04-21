@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { usePEV } from '../../hooks/usePEV'
+import { useCountry } from '../../hooks/useCountry'
 
 export default function ModalLPDP({ onClose }) {
   const { enviarConsent, verificarConsent, completarConsent, clienteData, loading, error } = usePEV()
-  const [fase, setFase] = useState('cedula') // 'cedula' | 'contacto' | 'espera'
+  const { idDocumento, telefono, consentimiento } = useCountry()
+
+  const [fase, setFase] = useState('cedula')
   const [cedula, setCedula] = useState('')
   const [celular, setCelular] = useState('')
   const [email, setEmail] = useState('')
@@ -14,8 +17,13 @@ export default function ModalLPDP({ onClose }) {
     return () => { if (pollRef.current) clearInterval(pollRef.current) }
   }, [])
 
+  function idValido() {
+    if (idDocumento.longitud !== null) return cedula.length === idDocumento.longitud
+    return new RegExp(idDocumento.regex).test(cedula)
+  }
+
   async function handleBuscar() {
-    if (cedula.length !== 10) return
+    if (!idValido()) return
     setFase('contacto')
   }
 
@@ -50,7 +58,7 @@ export default function ModalLPDP({ onClose }) {
           {fase === 'cedula' && (
             <>
               <div className="modal-title">Nueva solicitud PEV</div>
-              <div className="modal-sub">Ingrese la cédula — el sistema calculará el cupo automáticamente</div>
+              <div className="modal-sub">Ingrese el {idDocumento.labelCorto} — el sistema calculará el cupo automáticamente</div>
               {error && <div className="alert alert-error">{error}</div>}
               <div className="cedula-wrap">
                 <span className="cedula-ic">👤</span>
@@ -58,14 +66,14 @@ export default function ModalLPDP({ onClose }) {
                   className="form-input cedula-input"
                   type="tel"
                   inputMode="numeric"
-                  maxLength={10}
-                  placeholder="0000000000"
+                  maxLength={idDocumento.longitud || 12}
+                  placeholder={idDocumento.placeholder}
                   value={cedula}
-                  onChange={e => setCedula(e.target.value.replace(/\D/g, ''))}
-                  onKeyDown={e => e.key === 'Enter' && cedula.length === 10 && handleBuscar()}
+                  onChange={e => setCedula(e.target.value.replace(/\s/g, ''))}
+                  onKeyDown={e => e.key === 'Enter' && idValido() && handleBuscar()}
                 />
               </div>
-              <div className="cedula-hint">10 dígitos — cédula de identidad ecuatoriana</div>
+              <div className="cedula-hint">{idDocumento.hint}</div>
               <div className="mock-badge">
                 ⚠️ Escenario:&nbsp;
                 <select value={mockScenario} onChange={e => setMockScenario(e.target.value)} style={{ background: 'transparent', border: 'none', fontWeight: 600, cursor: 'pointer', fontSize: 12 }}>
@@ -75,7 +83,7 @@ export default function ModalLPDP({ onClose }) {
               </div>
               <div className="modal-actions">
                 <button className="btn btn-secondary" onClick={onClose}>Cancelar</button>
-                <button className="btn btn-primary" onClick={handleBuscar} disabled={cedula.length !== 10 || loading}>
+                <button className="btn btn-teal" onClick={handleBuscar} disabled={!idValido() || loading}>
                   {loading ? <><span className="spinner" /> Consultando...</> : 'Consultar →'}
                 </button>
               </div>
@@ -85,11 +93,11 @@ export default function ModalLPDP({ onClose }) {
           {fase === 'contacto' && (
             <>
               <div className="modal-title">Datos de contacto</div>
-              <div className="modal-sub">Requeridos para enviar el consentimiento de Ley de Protección de Datos</div>
+              <div className="modal-sub">Requeridos para enviar el consentimiento ({consentimiento.ley})</div>
               {error && <div className="alert alert-error">{error}</div>}
               <div className="form-group">
                 <label className="form-label">Número de celular</label>
-                <input className="form-input" type="tel" placeholder="+593 9X XXX XXXX" value={celular} onChange={e => setCelular(e.target.value)} />
+                <input className="form-input" type="tel" placeholder={telefono.placeholder} value={celular} onChange={e => setCelular(e.target.value)} />
               </div>
               <div className="form-group">
                 <label className="form-label">Correo electrónico</label>
@@ -97,7 +105,7 @@ export default function ModalLPDP({ onClose }) {
               </div>
               <div className="modal-actions">
                 <button className="btn btn-secondary" onClick={() => setFase('cedula')}>← Atrás</button>
-                <button className="btn btn-primary" onClick={handleEnviarConsent} disabled={!celular || !email || loading}>
+                <button className="btn btn-teal" onClick={handleEnviarConsent} disabled={!celular || !email || loading}>
                   {loading ? <><span className="spinner" /> Enviando...</> : 'Enviar consentimiento →'}
                 </button>
               </div>
