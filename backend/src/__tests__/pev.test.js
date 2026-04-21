@@ -228,7 +228,7 @@ describe('Wizard PEV — LINEA_CREDITO paso 2 oferta', () => {
 describe('PATCH paso 5 — estado inválido', () => {
   it('retorna 422 si solicitud no está en VERIFICACION', async () => {
     const cookie = await loginAs('ana@sigmaplus.com', 'ana123')
-    const suffix2 = Date.now().toString().slice(-4)
+    const suffix2 = Date.now().toString().slice(-7)
     const res1 = await request(app)
       .post('/api/pev/solicitudes')
       .set('Cookie', cookie)

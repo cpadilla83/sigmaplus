@@ -39,6 +39,7 @@ services:
       ADAPTER_OTP: mock
       ADAPTER_FIRMA: mock
       ADAPTER_VERIFICACION: mock
+      COUNTRY: EC
     ports:
       - "3001:3001"
     volumes:

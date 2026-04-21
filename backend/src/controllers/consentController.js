@@ -1,4 +1,5 @@
 const prisma = require('../lib/prisma')
+const countryConfig = require('../config/countryConfig')
 const { consultarCedula } = require('../adapters/cedula')
 const { enviarSMS } = require('../adapters/sms')
 const { enviarEmail } = require('../adapters/email')
@@ -37,10 +38,10 @@ async function enviarConsentLPDP(req, res) {
       },
     })
 
-    const msg = 'Sigma+ solicita su autorización para el tratamiento de datos personales (LPDP). Responda SÍ para aceptar.'
+    const msg = countryConfig.consentimiento.texto
     await Promise.all([
       enviarSMS(celular, msg),
-      enviarEmail(email, 'Consentimiento LPDP — Sigma+', msg),
+      enviarEmail(email, `Consentimiento ${countryConfig.consentimiento.ley} — Sigma+`, msg),
     ])
 
     consentTimestamps.set(cedula, Date.now())
