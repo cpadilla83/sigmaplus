@@ -8,7 +8,218 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ─── ENUMS ───────────────────────────────────────
+model Usuario {
+  id          String            @id @default(cuid())
+  email       String            @unique
+  password    String
+  nombre      String
+  rol         Rol
+  activo      Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  gestiones   GestionCobranza[]
+  solicitudes SolicitudPEV[]
+}
+
+model Cliente {
+  id             String         @id @default(cuid())
+  cedula         String         @unique
+  nombres        String
+  apellidos      String
+  edad           Int?
+  nacimiento     String?
+  tipo           TipoCliente
+  profesion      String?
+  empresa        String?
+  ingreso        Float?
+  ciudad         String?
+  celular        String?
+  scoreF         String?
+  scoreSD        Int?
+  scorePago      String?
+  estadoListas   EstadoListas   @default(OK)
+  motivoBloqueo  String?
+  detalleBloqueo String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  direccion      String?
+  email          String?
+  creditos       Credito[]
+  solicitudes    SolicitudPEV[]
+}
+
+model SolicitudPEV {
+  id                       String                @id @default(cuid())
+  clienteId                String
+  usuarioId                String
+  estado                   EstadoPEV             @default(INICIADA)
+  matriz                   String?
+  cupoOfertado             Float?
+  plazo                    Int?
+  entrada                  Float?
+  cuota                    Float?
+  tasa                     Float?
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+  mockScenario             String                @default("aprobado")
+  resultadoBiometria       Json?
+  resultadoCedula          Json?
+  resultadoEquifax         Json?
+  resultadoFirma           Json?
+  resultadoListas          Json?
+  resultadoOtp             Json?
+  resultadoRecover         Json?
+  resultadoVerificacion    Json?
+  tipoCredito              TipoCredito?
+  email                    String?
+  consentimientoAceptado   Boolean               @default(false)
+  consentimientoTs         DateTime?
+  verificacionTier         String?
+  resultadoValidaciones    Json?
+  verificacionesDisparadas Json?
+  celular                  String?
+  credito                  Credito?
+  otps                     OTPToken[]
+  cliente                  Cliente               @relation(fields: [clienteId], references: [id])
+  usuario                  Usuario               @relation(fields: [usuarioId], references: [id])
+  verificaciones           VerificacionDetalle[]
+}
+
+model Credito {
+  id              String              @id
+  clienteId       String
+  solicitudId     String?             @unique
+  producto        String
+  tipo            TipoCliente
+  cupo            Float
+  entrada         Float
+  saldo           Float
+  tasa            Float
+  plazo           Int
+  cuota           Float
+  diasMora        Int                 @default(0)
+  estado          EstadoCredito       @default(ACTIVO)
+  verificacion    EstadoVerificacion  @default(completa)
+  desembolso      DateTime
+  proxVenc        DateTime
+  pagosRealizados Int                 @default(0)
+  profesion       String?
+  empresa         String?
+  ingreso         Float?
+  ciudad          String?
+  celular         String?
+  matriz          String?
+  scoreF          String?
+  scoreSD         Int?
+  scorePago       String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  cliente         Cliente             @relation(fields: [clienteId], references: [id])
+  solicitud       SolicitudPEV?       @relation(fields: [solicitudId], references: [id])
+  cuotas          CuotaAmortizacion[]
+  gestiones       GestionCobranza[]
+  pagos           Pago[]
+}
+
+model CuotaAmortizacion {
+  id        String      @id @default(cuid())
+  creditoId String
+  numero    Int
+  capital   Float
+  interes   Float
+  cuota     Float
+  saldo     Float
+  estado    EstadoCuota @default(PENDIENTE)
+  fechaVenc DateTime
+  fechaPago DateTime?
+  createdAt DateTime    @default(now())
+  credito   Credito     @relation(fields: [creditoId], references: [id])
+
+  @@unique([creditoId, numero])
+}
+
+model Pago {
+  id        String     @id @default(cuid())
+  creditoId String
+  numero    Int
+  monto     Float
+  fecha     DateTime
+  canal     String
+  estado    EstadoPago @default(confirmado)
+  notas     String?
+  createdAt DateTime   @default(now())
+  credito   Credito    @relation(fields: [creditoId], references: [id])
+
+  @@unique([creditoId, numero])
+}
+
+model GestionCobranza {
+  id        String   @id @default(cuid())
+  creditoId String
+  usuarioId String
+  tipo      String
+  resultado String
+  notas     String?
+  createdAt DateTime @default(now())
+  credito   Credito  @relation(fields: [creditoId], references: [id])
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+}
+
+model OTPToken {
+  id          String       @id @default(cuid())
+  solicitudId String
+  codigo      String
+  canal       String
+  intentos    Int          @default(0)
+  usado       Boolean      @default(false)
+  expiresAt   DateTime
+  createdAt   DateTime     @default(now())
+  solicitud   SolicitudPEV @relation(fields: [solicitudId], references: [id])
+}
+
+model VerificacionDetalle {
+  id          String       @id @default(cuid())
+  solicitudId String
+  tipo        Int
+  estado      String       @default("pendiente")
+  resultado   String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  solicitud   SolicitudPEV @relation(fields: [solicitudId], references: [id])
+}
+
+model IntegrationLog {
+  id        String   @id @default(cuid())
+  adapter   String
+  operation String
+  request   Json?
+  response  Json?
+  latencyMs Int?
+  success   Boolean
+  error     String?
+  createdAt DateTime @default(now())
+}
+
+model MatrizRiesgo {
+  id          String   @id @default(cuid())
+  variable    String   @unique
+  umbralBajo  Float
+  umbralMedio Float
+  umbralAlto  Float
+  descripcion String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ListaNegra {
+  id        String    @id @default(cuid())
+  cedula    String    @unique
+  nombre    String
+  lista     TipoLista
+  motivo    String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
+}
 
 enum Rol {
   ANALISTA_PEV
@@ -32,10 +243,10 @@ enum EstadoPEV {
   PRECALIFICADA
   ENROLAMIENTO
   VERIFICACION
-  DOCUMENTADO
   APROBADA
   RECHAZADA
   ACTIVADA
+  DOCUMENTADO
 }
 
 enum EstadoCredito {
@@ -73,235 +284,4 @@ enum TipoLista {
 enum TipoCredito {
   CUPO_PLAZO
   LINEA_CREDITO
-}
-
-// ─── MODELOS ─────────────────────────────────────
-
-model Usuario {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String
-  nombre    String
-  rol       Rol
-  activo    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  solicitudes SolicitudPEV[]
-  gestiones   GestionCobranza[]
-}
-
-model Cliente {
-  id             String       @id @default(cuid())
-  cedula         String       @unique
-  nombres        String
-  apellidos      String
-  edad           Int?
-  nacimiento     String?
-  tipo           TipoCliente
-  profesion      String?
-  empresa        String?
-  ingreso        Float?
-  ciudad         String?
-  direccion      String?
-  celular        String?
-  email          String?
-  scoreF         String?
-  scoreSD        Int?
-  scorePago      String?
-  estadoListas   EstadoListas @default(OK)
-  motivoBloqueo  String?
-  detalleBloqueo String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  solicitudes SolicitudPEV[]
-  creditos    Credito[]
-}
-
-model SolicitudPEV {
-  id           String    @id @default(cuid())
-  clienteId    String
-  usuarioId    String
-  estado       EstadoPEV @default(INICIADA)
-  mockScenario String    @default("aprobado")
-  tipoCredito  TipoCredito?
-  matriz       String?
-  cupoOfertado Float?
-  plazo        Int?
-  entrada      Float?
-  cuota        Float?
-  tasa         Float?
-
-  resultadoCedula       Json?
-  resultadoEquifax      Json?
-  resultadoRecover      Json?
-  resultadoListas       Json?
-  resultadoBiometria    Json?
-  resultadoOtp          Json?
-  resultadoFirma        Json?
-  resultadoVerificacion Json?
-
-  celular                  String?
-  email                    String?
-  consentimientoAceptado   Boolean   @default(false)
-  consentimientoTs         DateTime?
-  verificacionTier         String?
-  resultadoValidaciones    Json?
-  verificacionesDisparadas Json?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  cliente        Cliente               @relation(fields: [clienteId], references: [id])
-  usuario        Usuario               @relation(fields: [usuarioId], references: [id])
-  otps           OTPToken[]
-  verificaciones VerificacionDetalle[]
-  credito        Credito?
-}
-
-// id es el número de operación (ej: OP-2025-001) — provisto en seed/creación
-// Los campos profesion, empresa, ingreso, ciudad, celular, scoreF, scoreSD, scorePago, matriz
-// son una copia (snapshot) del estado del cliente en el momento del desembolso.
-// No se actualizan si el cliente cambia sus datos posteriores.
-model Credito {
-  id              String        @id
-  clienteId       String
-  solicitudId     String?       @unique
-  producto        String
-  tipo            TipoCliente
-  cupo            Float
-  entrada         Float
-  saldo           Float
-  tasa            Float
-  plazo           Int
-  cuota           Float
-  diasMora        Int           @default(0)
-  estado          EstadoCredito @default(ACTIVO)
-  verificacion    EstadoVerificacion @default(completa)
-  desembolso      DateTime
-  proxVenc        DateTime
-  pagosRealizados Int           @default(0)
-  profesion       String?
-  empresa         String?
-  ingreso         Float?
-  ciudad          String?
-  celular         String?
-  matriz          String?
-  scoreF          String?
-  scoreSD         Int?
-  scorePago       String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-
-  cliente   Cliente       @relation(fields: [clienteId], references: [id])
-  solicitud SolicitudPEV? @relation(fields: [solicitudId], references: [id])
-  cuotas    CuotaAmortizacion[]
-  pagos     Pago[]
-  gestiones GestionCobranza[]
-}
-
-model CuotaAmortizacion {
-  id        String      @id @default(cuid())
-  creditoId String
-  numero    Int
-  capital   Float
-  interes   Float
-  cuota     Float
-  saldo     Float
-  estado    EstadoCuota @default(PENDIENTE)
-  fechaVenc DateTime
-  fechaPago DateTime?
-  createdAt DateTime    @default(now())
-
-  credito Credito @relation(fields: [creditoId], references: [id])
-
-  @@unique([creditoId, numero])
-}
-
-model Pago {
-  id        String   @id @default(cuid())
-  creditoId String
-  numero    Int
-  monto     Float
-  fecha     DateTime
-  canal     String
-  estado    EstadoPago @default(confirmado)
-  notas     String?
-  createdAt DateTime @default(now())
-
-  credito Credito @relation(fields: [creditoId], references: [id])
-
-  @@unique([creditoId, numero])
-}
-
-model GestionCobranza {
-  id        String   @id @default(cuid())
-  creditoId String
-  usuarioId String
-  tipo      String
-  resultado String
-  notas     String?
-  createdAt DateTime @default(now())
-
-  credito Credito @relation(fields: [creditoId], references: [id])
-  usuario Usuario @relation(fields: [usuarioId], references: [id])
-}
-
-model OTPToken {
-  id          String       @id @default(cuid())
-  solicitudId String
-  codigo      String
-  canal       String
-  intentos    Int          @default(0)
-  usado       Boolean      @default(false)
-  expiresAt   DateTime
-  createdAt   DateTime     @default(now())
-
-  solicitud SolicitudPEV @relation(fields: [solicitudId], references: [id])
-}
-
-model VerificacionDetalle {
-  id          String       @id @default(cuid())
-  solicitudId String
-  tipo        Int    // Tipo de verificación: 1=OTP, 2=IVR, 3=Operadora, 4=Videollamada, 5=Biometría
-  estado      String @default("pendiente")
-  resultado   String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-
-  solicitud SolicitudPEV @relation(fields: [solicitudId], references: [id])
-}
-
-model IntegrationLog {
-  id        String   @id @default(cuid())
-  adapter   String
-  operation String
-  request   Json?
-  response  Json?
-  latencyMs Int?
-  success   Boolean
-  error     String?
-  createdAt DateTime @default(now())
-}
-
-model MatrizRiesgo {
-  id          String   @id @default(cuid())
-  variable    String   @unique
-  umbralBajo  Float
-  umbralMedio Float
-  umbralAlto  Float
-  descripcion String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model ListaNegra {
-  id        String    @id @default(cuid())
-  cedula    String    @unique
-  nombre    String
-  lista     TipoLista
-  motivo    String
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
 }
