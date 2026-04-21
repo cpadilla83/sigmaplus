@@ -4,7 +4,7 @@ import { getConfig } from '../api/config'
 
 export const CountryContext = createContext(null)
 
-const DEFAULT_CONFIG = {
+const EC_DEFAULT = {
   pais: 'EC',
   nombre: 'Ecuador',
   idDocumento: {
@@ -20,8 +20,38 @@ const DEFAULT_CONFIG = {
   consentimiento: { ley: 'LPDP', nombreLey: 'Ley Orgánica de Protección de Datos Personales' },
 }
 
+const CL_DEFAULT = {
+  pais: 'CL',
+  nombre: 'Chile',
+  idDocumento: {
+    label: 'RUT',
+    labelCorto: 'RUT',
+    placeholder: '12345678-9',
+    hint: 'Ej: 12345678-9 — RUT chileno',
+    longitud: null,
+    regex: '^\\d{7,8}-[\\dkK]$',
+  },
+  telefono: { prefijo: '+56', placeholder: '+56 9 XXXX XXXX' },
+  moneda: { codigo: 'CLP', decimales: 0, locale: 'es-CL' },
+  consentimiento: { ley: 'Ley 19.628', nombreLey: 'Ley sobre Protección de la Vida Privada' },
+}
+
+const DEFAULTS = { EC: EC_DEFAULT, CL: CL_DEFAULT }
+
+function getInitialConfig() {
+  const stored = localStorage.getItem('sigma_country') || 'EC'
+  return DEFAULTS[stored] || EC_DEFAULT
+}
+
 export function CountryProvider({ children }) {
-  const [config, setConfig] = useState(DEFAULT_CONFIG)
+  const [config, setConfig] = useState(getInitialConfig)
+
+  function setCountry(code) {
+    localStorage.setItem('sigma_country', code)
+    getConfig()
+      .then(res => { if (res.success) setConfig(res.data) })
+      .catch(() => { setConfig(DEFAULTS[code] || EC_DEFAULT) })
+  }
 
   useEffect(() => {
     getConfig()
@@ -30,7 +60,7 @@ export function CountryProvider({ children }) {
   }, [])
 
   return (
-    <CountryContext.Provider value={config}>
+    <CountryContext.Provider value={{ ...config, setCountry }}>
       {children}
     </CountryContext.Provider>
   )
