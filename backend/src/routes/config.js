@@ -1,12 +1,11 @@
 // backend/src/routes/config.js
 const { Router } = require('express')
-const countryConfig = require('../config/countryConfig')
 const { ok } = require('../middleware/respond')
 
 const router = Router()
 
-router.get('/', (_req, res) => {
-  const { code, nombre, idDocumento, telefono, moneda, consentimiento } = countryConfig
+router.get('/', (req, res) => {
+  const { code, nombre, idDocumento, telefono, moneda, consentimiento } = req.countryConfig
   return ok(res, {
     pais: code,
     nombre,
@@ -16,7 +15,6 @@ router.get('/', (_req, res) => {
     consentimiento: {
       ley: consentimiento.ley,
       nombreLey: consentimiento.nombreLey,
-      // texto is intentionally excluded — backend-only
     },
   })
 })

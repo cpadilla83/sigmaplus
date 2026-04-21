@@ -5,6 +5,7 @@ const cors = require('cors')
 const helmet = require('helmet')
 
 const errorHandler = require('./middleware/errorHandler')
+const resolveCountry = require('./middleware/resolveCountry')
 const authRouter = require('./routes/auth')
 const pevRouter = require('./routes/pev')
 const configRouter = require('./routes/config')
@@ -15,9 +16,12 @@ app.use(helmet({ contentSecurityPolicy: false }))
 app.use(cors({
   origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   credentials: true,
+  allowedHeaders: ['Content-Type', 'X-Country'],
 }))
 app.use(express.json())
 app.use(cookieParser())
+
+app.use('/api', resolveCountry)
 
 app.use('/api/auth', authRouter)
 app.use('/api/pev', pevRouter)
