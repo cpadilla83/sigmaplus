@@ -1,21 +1,23 @@
+// frontend/src/api/auth.js
+import { fetchApi } from './utils'
+
 const BASE = '/api/auth'
 
 export async function login(email, password) {
-  const res = await fetch(`${BASE}/login`, {
+  const res = await fetchApi(`${BASE}/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
     body: JSON.stringify({ email, password }),
   })
   return res.json()
 }
 
 export async function me() {
-  const res = await fetch(`${BASE}/me`, { credentials: 'include' })
+  const res = await fetchApi(`${BASE}/me`)
   return res.json()
 }
 
 export async function logout() {
-  const res = await fetch(`${BASE}/logout`, { method: 'POST', credentials: 'include' })
+  const res = await fetchApi(`${BASE}/logout`, { method: 'POST' })
   return res.json()
 }
