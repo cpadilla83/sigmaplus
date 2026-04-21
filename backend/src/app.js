@@ -7,6 +7,7 @@ const helmet = require('helmet')
 const errorHandler = require('./middleware/errorHandler')
 const authRouter = require('./routes/auth')
 const pevRouter = require('./routes/pev')
+const configRouter = require('./routes/config')
 
 const app = express()
 
@@ -20,6 +21,7 @@ app.use(cookieParser())
 
 app.use('/api/auth', authRouter)
 app.use('/api/pev', pevRouter)
+app.use('/api/config', configRouter)
 
 app.get('/api/health', (_req, res) => {
   res.json({ success: true, data: { status: 'ok' }, error: null })
