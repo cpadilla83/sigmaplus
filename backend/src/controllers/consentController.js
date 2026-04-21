@@ -1,5 +1,5 @@
+// backend/src/controllers/consentController.js
 const prisma = require('../lib/prisma')
-const countryConfig = require('../config/countryConfig')
 const { consultarCedula } = require('../adapters/cedula')
 const { enviarSMS } = require('../adapters/sms')
 const { enviarEmail } = require('../adapters/email')
@@ -16,7 +16,7 @@ async function enviarConsentLPDP(req, res) {
 
     let resultadoCedula
     try {
-      resultadoCedula = await consultarCedula(cedula, mockScenario)
+      resultadoCedula = await consultarCedula(cedula, mockScenario, req.countryConfig)
     } catch (e) {
       return fail(res, 502, 'ADAPTER_ERROR', `Error servicio cédula: ${e.message}`)
     }
@@ -38,10 +38,10 @@ async function enviarConsentLPDP(req, res) {
       },
     })
 
-    const msg = countryConfig.consentimiento.texto
+    const msg = req.countryConfig.consentimiento.texto
     await Promise.all([
       enviarSMS(celular, msg),
-      enviarEmail(email, `Consentimiento ${countryConfig.consentimiento.ley} — Sigma+`, msg),
+      enviarEmail(email, `Consentimiento ${req.countryConfig.consentimiento.ley} — Sigma+`, msg),
     ])
 
     consentTimestamps.set(cedula, Date.now())

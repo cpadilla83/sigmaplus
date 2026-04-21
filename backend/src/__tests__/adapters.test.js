@@ -7,9 +7,14 @@ const { enviarOTP, verificarOTP } = require('../adapters/otp')
 const { registrarFirma } = require('../adapters/firma')
 const { verificarIdentidad } = require('../adapters/verificacion')
 
+const mockCountryConfig = {
+  idDocumento: { labelCorto: 'Cédula', regex: '^\\d{10}$' },
+  consentimiento: { ley: 'LPDP', texto: 'Texto de consentimiento.' },
+}
+
 describe('Adapters — escenario aprobado', () => {
   it('cedula retorna valida:true', async () => {
-    const r = await consultarCedula('1234567890', 'aprobado')
+    const r = await consultarCedula('1234567890', 'aprobado', mockCountryConfig)
     expect(r.valida).toBe(true)
     expect(r.nombres).toBeDefined()
   })
@@ -50,7 +55,7 @@ describe('Adapters — escenario aprobado', () => {
 
 describe('Adapters — escenario rechazado', () => {
   it('cedula retorna valida:true (rechazo ocurre en equifax)', async () => {
-    const r = await consultarCedula('1234567890', 'rechazado')
+    const r = await consultarCedula('1234567890', 'rechazado', mockCountryConfig)
     expect(r.valida).toBe(true)
     expect(r.nombres).toBeDefined()
   })
@@ -90,7 +95,7 @@ describe('Adapters — escenario rechazado', () => {
 
 describe('Adapters — escenario error', () => {
   it('cedula lanza Error', async () => {
-    await expect(consultarCedula('1234567890', 'error')).rejects.toThrow()
+    await expect(consultarCedula('1234567890', 'error', mockCountryConfig)).rejects.toThrow()
   })
   it('equifax lanza Error', async () => {
     await expect(consultarEquifax('1234567890', 'error')).rejects.toThrow()

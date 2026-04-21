@@ -30,7 +30,7 @@ async function crearSolicitud(req, res) {
 
     let resultadoCedula
     try {
-      resultadoCedula = await consultarCedula(cedula, mockScenario)
+      resultadoCedula = await consultarCedula(cedula, mockScenario, req.countryConfig)
     } catch (e) {
       await logAdapter('cedula', 'consultarCedula', { cedula }, null, false, e.message)
       return fail(res, 502, 'ADAPTER_ERROR', `Error servicio cédula: ${e.message}`)
