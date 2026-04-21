@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { usePEV } from '../../hooks/usePEV'
+import { useCountry } from '../../hooks/useCountry'
 
 export default function Paso1Datos() {
   const { avanzarPaso1, loading, error, clienteData } = usePEV()
+  const { idDocumento } = useCountry()
   const [tipoCredito, setTipoCredito] = useState('CUPO_PLAZO')
   const [mockScenario, setMockScenario] = useState('aprobado')
 
@@ -29,7 +31,7 @@ export default function Paso1Datos() {
 
       <div className="pev-section-label">Información del cliente</div>
       <div className="summary-row">
-        <span className="sr-label">Cédula</span>
+        <span className="sr-label">{idDocumento.labelCorto}</span>
         <span className="sr-val" style={{ fontFamily: 'var(--font-mono)' }}>{clienteData?.cedula}</span>
       </div>
       <div className="summary-row">

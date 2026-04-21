@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { usePEV } from '../../hooks/usePEV'
+import { useCountry } from '../../hooks/useCountry'
 
 function SectionLabel({ children, style }) {
   return <div className="pev-section-label" style={style}>{children}</div>
@@ -21,26 +22,23 @@ function UploadBox({ label, done, onUpload }) {
 
 export default function Paso3Enrolamiento() {
   const { avanzarPaso, siguientePaso, retroceder, loading, error, resultados, clienteData } = usePEV()
+  const { idDocumento, telefono } = useCountry()
   const [capturado, setCapturado] = useState(!!resultados[3])
 
-  // Documentos
   const [cedulaFrontal, setCedulaFrontal] = useState(false)
   const [cedulaReverso, setCedulaReverso] = useState(false)
 
-  // Contacto
   const [celular, setCelular] = useState(clienteData?.celular || '')
   const [correo, setCorreo] = useState(clienteData?.email || '')
   const [direccion, setDireccion] = useState('')
   const [ciudad, setCiudad] = useState('')
   const [sector, setSector] = useState('')
 
-  // Laboral
   const [empresa, setEmpresa] = useState('')
   const [cargo, setCargo] = useState('')
   const [ingreso, setIngreso] = useState('')
   const [tiempoEmpresa, setTiempoEmpresa] = useState('>2años')
 
-  // Referencias
   const [ref1, setRef1] = useState({ nombre: '', parentesco: '', telefono: '' })
   const [ref2, setRef2] = useState({ nombre: '', parentesco: '', telefono: '' })
 
@@ -92,7 +90,6 @@ export default function Paso3Enrolamiento() {
       <p className="pev-step-sub">Captura facial, documentos y datos del solicitante</p>
       {error && <div className="alert alert-error">{error}</div>}
 
-      {/* A — Biometría */}
       <SectionLabel>Captura facial y documentos</SectionLabel>
       <div className="bio-frame" style={{ marginBottom: 14 }}>
         <div className="bio-scanner">🤳</div>
@@ -102,16 +99,15 @@ export default function Paso3Enrolamiento() {
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 16 }}>
-        <UploadBox label="CÉDULA FRONTAL" done={cedulaFrontal} onUpload={() => setCedulaFrontal(true)} />
-        <UploadBox label="CÉDULA REVERSO" done={cedulaReverso} onUpload={() => setCedulaReverso(true)} />
+        <UploadBox label={`${idDocumento.labelCorto.toUpperCase()} FRONTAL`} done={cedulaFrontal} onUpload={() => setCedulaFrontal(true)} />
+        <UploadBox label={`${idDocumento.labelCorto.toUpperCase()} REVERSO`} done={cedulaReverso} onUpload={() => setCedulaReverso(true)} />
       </div>
 
-      {/* B — Contacto */}
       <SectionLabel>Contacto y domicilio</SectionLabel>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <div className="form-group">
           <label className="form-label">Celular</label>
-          <input className="form-input" value={celular} onChange={e => setCelular(e.target.value)} placeholder="+593 9X XXX XXXX" />
+          <input className="form-input" value={celular} onChange={e => setCelular(e.target.value)} placeholder={telefono.placeholder} />
         </div>
         <div className="form-group">
           <label className="form-label">Correo electrónico</label>
@@ -125,15 +121,14 @@ export default function Paso3Enrolamiento() {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <div className="form-group">
           <label className="form-label">Ciudad</label>
-          <input className="form-input" value={ciudad} onChange={e => setCiudad(e.target.value)} placeholder="Quito" />
+          <input className="form-input" value={ciudad} onChange={e => setCiudad(e.target.value)} placeholder="Ciudad" />
         </div>
         <div className="form-group">
           <label className="form-label">Sector</label>
-          <input className="form-input" value={sector} onChange={e => setSector(e.target.value)} placeholder="La Mariscal" />
+          <input className="form-input" value={sector} onChange={e => setSector(e.target.value)} placeholder="Sector / Barrio" />
         </div>
       </div>
 
-      {/* C — Laboral */}
       <SectionLabel style={{ marginTop: 8 }}>Datos laborales</SectionLabel>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <div className="form-group">
@@ -161,7 +156,6 @@ export default function Paso3Enrolamiento() {
         </div>
       </div>
 
-      {/* D — Referencias */}
       <SectionLabel style={{ marginTop: 8 }}>Referencias personales <span style={{ fontWeight: 400, fontSize: 11 }}>(2 requeridas)</span></SectionLabel>
       {[{ state: ref1, set: setRef1, n: 1 }, { state: ref2, set: setRef2, n: 2 }].map(({ state, set, n }) => (
         <div key={n} style={{ background: 'var(--bg-2)', borderRadius: 8, padding: 12, marginBottom: 10 }}>
@@ -178,7 +172,7 @@ export default function Paso3Enrolamiento() {
           </div>
           <div className="form-group" style={{ marginTop: 10, marginBottom: 0 }}>
             <label className="form-label">Teléfono</label>
-            <input className="form-input" value={state.telefono} onChange={e => set(s => ({ ...s, telefono: e.target.value }))} placeholder="+593 9X XXX XXXX" />
+            <input className="form-input" value={state.telefono} onChange={e => set(s => ({ ...s, telefono: e.target.value }))} placeholder={telefono.placeholder} />
           </div>
         </div>
       ))}
