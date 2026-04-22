@@ -1,5 +1,5 @@
 // frontend/src/context/CountryContext.jsx
-import { createContext, useEffect, useState } from 'react'
+import React, { createContext, useEffect, useState } from 'react'
 import { getConfig } from '../api/config'
 
 export const CountryContext = createContext(null)
