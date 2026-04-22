@@ -1,0 +1,287 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Usuario {
+  id          String            @id @default(cuid())
+  email       String            @unique
+  password    String
+  nombre      String
+  rol         Rol
+  activo      Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  gestiones   GestionCobranza[]
+  solicitudes SolicitudPEV[]
+}
+
+model Cliente {
+  id             String         @id @default(cuid())
+  cedula         String         @unique
+  nombres        String
+  apellidos      String
+  edad           Int?
+  nacimiento     String?
+  tipo           TipoCliente
+  profesion      String?
+  empresa        String?
+  ingreso        Float?
+  ciudad         String?
+  celular        String?
+  scoreF         String?
+  scoreSD        Int?
+  scorePago      String?
+  estadoListas   EstadoListas   @default(OK)
+  motivoBloqueo  String?
+  detalleBloqueo String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  direccion      String?
+  email          String?
+  creditos       Credito[]
+  solicitudes    SolicitudPEV[]
+}
+
+model SolicitudPEV {
+  id                       String                @id @default(cuid())
+  clienteId                String
+  usuarioId                String
+  estado                   EstadoPEV             @default(INICIADA)
+  matriz                   String?
+  cupoOfertado             Float?
+  plazo                    Int?
+  entrada                  Float?
+  cuota                    Float?
+  tasa                     Float?
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+  mockScenario             String                @default("aprobado")
+  resultadoBiometria       Json?
+  resultadoCedula          Json?
+  resultadoEquifax         Json?
+  resultadoFirma           Json?
+  resultadoListas          Json?
+  resultadoOtp             Json?
+  resultadoRecover         Json?
+  resultadoVerificacion    Json?
+  tipoCredito              TipoCredito?
+  email                    String?
+  consentimientoAceptado   Boolean               @default(false)
+  consentimientoTs         DateTime?
+  verificacionTier         String?
+  resultadoValidaciones    Json?
+  verificacionesDisparadas Json?
+  celular                  String?
+  credito                  Credito?
+  otps                     OTPToken[]
+  cliente                  Cliente               @relation(fields: [clienteId], references: [id])
+  usuario                  Usuario               @relation(fields: [usuarioId], references: [id])
+  verificaciones           VerificacionDetalle[]
+}
+
+model Credito {
+  id              String              @id
+  clienteId       String
+  solicitudId     String?             @unique
+  producto        String
+  tipo            TipoCliente
+  cupo            Float
+  entrada         Float
+  saldo           Float
+  tasa            Float
+  plazo           Int
+  cuota           Float
+  diasMora        Int                 @default(0)
+  estado          EstadoCredito       @default(ACTIVO)
+  verificacion    EstadoVerificacion  @default(completa)
+  desembolso      DateTime
+  proxVenc        DateTime
+  pagosRealizados Int                 @default(0)
+  profesion       String?
+  empresa         String?
+  ingreso         Float?
+  ciudad          String?
+  celular         String?
+  matriz          String?
+  scoreF          String?
+  scoreSD         Int?
+  scorePago       String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  cliente         Cliente             @relation(fields: [clienteId], references: [id])
+  solicitud       SolicitudPEV?       @relation(fields: [solicitudId], references: [id])
+  cuotas          CuotaAmortizacion[]
+  gestiones       GestionCobranza[]
+  pagos           Pago[]
+}
+
+model CuotaAmortizacion {
+  id        String      @id @default(cuid())
+  creditoId String
+  numero    Int
+  capital   Float
+  interes   Float
+  cuota     Float
+  saldo     Float
+  estado    EstadoCuota @default(PENDIENTE)
+  fechaVenc DateTime
+  fechaPago DateTime?
+  createdAt DateTime    @default(now())
+  credito   Credito     @relation(fields: [creditoId], references: [id])
+
+  @@unique([creditoId, numero])
+}
+
+model Pago {
+  id        String     @id @default(cuid())
+  creditoId String
+  numero    Int
+  monto     Float
+  fecha     DateTime
+  canal     String
+  estado    EstadoPago @default(confirmado)
+  notas     String?
+  createdAt DateTime   @default(now())
+  credito   Credito    @relation(fields: [creditoId], references: [id])
+
+  @@unique([creditoId, numero])
+}
+
+model GestionCobranza {
+  id        String   @id @default(cuid())
+  creditoId String
+  usuarioId String
+  tipo      String
+  resultado String
+  notas     String?
+  createdAt DateTime @default(now())
+  credito   Credito  @relation(fields: [creditoId], references: [id])
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id])
+}
+
+model OTPToken {
+  id          String       @id @default(cuid())
+  solicitudId String
+  codigo      String
+  canal       String
+  intentos    Int          @default(0)
+  usado       Boolean      @default(false)
+  expiresAt   DateTime
+  createdAt   DateTime     @default(now())
+  solicitud   SolicitudPEV @relation(fields: [solicitudId], references: [id])
+}
+
+model VerificacionDetalle {
+  id          String       @id @default(cuid())
+  solicitudId String
+  tipo        Int
+  estado      String       @default("pendiente")
+  resultado   String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  solicitud   SolicitudPEV @relation(fields: [solicitudId], references: [id])
+}
+
+model IntegrationLog {
+  id        String   @id @default(cuid())
+  adapter   String
+  operation String
+  request   Json?
+  response  Json?
+  latencyMs Int?
+  success   Boolean
+  error     String?
+  createdAt DateTime @default(now())
+}
+
+model MatrizRiesgo {
+  id          String   @id @default(cuid())
+  variable    String   @unique
+  umbralBajo  Float
+  umbralMedio Float
+  umbralAlto  Float
+  descripcion String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ListaNegra {
+  id        String    @id @default(cuid())
+  cedula    String    @unique
+  nombre    String
+  lista     TipoLista
+  motivo    String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @default(now()) @updatedAt
+}
+
+enum Rol {
+  ANALISTA_PEV
+  JEFE_CARTERA
+  ADMIN
+}
+
+enum TipoCliente {
+  nuevo
+  reiterativo
+}
+
+enum EstadoListas {
+  OK
+  BLACKLIST
+  RESTRICTED
+}
+
+enum EstadoPEV {
+  INICIADA
+  PRECALIFICADA
+  ENROLAMIENTO
+  VERIFICACION
+  APROBADA
+  RECHAZADA
+  ACTIVADA
+  DOCUMENTADO
+}
+
+enum EstadoCredito {
+  ACTIVO
+  MORA
+  CANCELADO
+  CASTIGADO
+}
+
+enum EstadoCuota {
+  PENDIENTE
+  PAGADA
+  VENCIDA
+  ACTUAL
+}
+
+enum EstadoVerificacion {
+  pendiente
+  completa
+  rechazada
+}
+
+enum EstadoPago {
+  confirmado
+  pendiente
+  reversado
+}
+
+enum TipoLista {
+  INTERNA
+  OFAC
+  UIAF
+}
+
+enum TipoCredito {
+  CUPO_PLAZO
+  LINEA_CREDITO
+}

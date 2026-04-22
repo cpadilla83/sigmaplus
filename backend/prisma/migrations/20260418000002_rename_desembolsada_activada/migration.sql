@@ -1,0 +1,2 @@
+-- RenameEnum value
+ALTER TYPE "EstadoPEV" RENAME VALUE 'DESEMBOLSADA' TO 'ACTIVADA';

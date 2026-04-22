@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "EstadoPEV" ADD VALUE 'DOCUMENTADO';

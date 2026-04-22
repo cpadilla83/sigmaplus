@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sigmaplus
+      POSTGRES_PASSWORD: sigmaplus123
+      POSTGRES_DB: sigmaplus_db
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sigmaplus -d sigmaplus_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: node:20-slim
+    working_dir: /app
+    command: >
+      sh -c "apt-get update -qq &&
+             apt-get install -y openssl -qq &&
+             npm install --silent &&
+             npx nodemon src/server.js"
+    environment:
+      DATABASE_URL: postgresql://sigmaplus:sigmaplus123@postgres:5432/sigmaplus_db
+      JWT_SECRET: sigma-plus-jwt-secret-dev-2025
+      JWT_EXPIRES_IN: 7d
+      PORT: 3001
+      NODE_ENV: development
+      CORS_ORIGIN: http://localhost:5173
+      ADAPTER_CEDULA: mock
+      ADAPTER_EQUIFAX: mock
+      ADAPTER_RECOVER: mock
+      ADAPTER_LISTAS: mock
+      ADAPTER_BIOMETRIA: mock
+      ADAPTER_OTP: mock
+      ADAPTER_FIRMA: mock
+      ADAPTER_VERIFICACION: mock
+      COUNTRY: EC
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./backend:/app
+      - backend_nm:/app/node_modules
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  backend_nm:
